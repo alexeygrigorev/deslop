@@ -6,7 +6,7 @@ Goal: a local model that takes a draft (often AI-written) and returns the same c
 deslop draft.md > clean.md      # rewrite, score with stylint --slop, keep the best of N
 ```
 
-Gate: `stylint --slop` below 0.18 for posts, emails and social copy, and below 0.35 for factual pages. No new plain-`stylint` violations, and no lost or invented facts.
+Target (Alexey, 2026-12-10): output below 0.2 slop score, in his voice. Gate: `stylint --slop` below 0.18 for posts, emails and social copy, and below 0.35 for factual pages. No new plain-`stylint` violations, and no lost or invented facts.
 
 Inspiration: Cadence-9B by Abhishek Eswaran (https://newmeasure.ai/research/cadence-9b, model `abhisheke203/cadence-9b`, CC BY-NC, so we only use it as a baseline, never ship it).
 

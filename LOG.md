@@ -12,3 +12,12 @@
 - Alexey: use the unedited writing-assistant texts and podwiki (AI-generated) as sources; his Substack posts are edited AI text and should score low; check existing models before fine-tuning.
 - Cloned `alexeygrigorev/telegram-writing-assistant` (159 article md, 524 used inbox items), `DataTalksClub/podwiki` (~1727 md) and `alexeygrigorev.github.io` locally to look at them. The blog is aishippingblog.com (Substack, 54 rows in `substack.csv`).
 - Alexey approved the plan. Created this repo at `~/tmp/deslop` with README, PLAN and LOG.
+- Alexey set the target: the deslop model outputs below 0.2 slop score, in his voice. Updated README.
+- Alexey asked for a check-in every 5 minutes (session cron, `*/5`).
+- pgx2: started `deslop-vllm-base` (vLLM in `eugr/spark-vllm-b12x:nightly-20261015`, vLLM dev 2026-10-15, transformers 5.19; Qwen3.5-9B on port 8001, `--gpu-memory-utilization 0.35`). The first start spends several minutes on JIT kernel warmup.
+- `scripts/build_eval.py`: 60 held-out eval inputs (30 writing-assistant drafts, 30 podwiki pages, seed 42, cut to ~450 words at paragraph boundaries) in `~/deslop/data/eval/inputs.jsonl`. Median input slop: twa 0.816, podwiki 0.906.
+- `scripts/rewrite.py`: rewrites through an OpenAI-compatible endpoint with a voice system prompt, n samples per input, scores each with stylint, prints single-sample and best-of-n stats. `scripts/run_when_ready.sh` waits for the endpoint, then runs a command.
+- Baseline base Qwen (n=4, t=0.8) running: `~/deslop/runs/baseline-qwen.jsonl`, log `~/deslop/logs/baseline-qwen.log` (~195 tok/s at 16 concurrent requests).
+- pgx1: Cadence-9B downloaded (17 GB); `deslop-vllm-cadence` serving on port 8002. Baseline queued from pgx2 (n=4, t=0.9, min_p 0.05, repetition_penalty 1.02): `~/deslop/runs/baseline-cadence.jsonl`.
+- `scripts/fetch_substack.py`: 66 public aishippingblog.com posts in `~/deslop/data/substack.jsonl` (the API pages by `cursor`; `offset` is rejected). Whole-post slop: median 0.671, range 0.365 to 0.994, none below 0.2. The detector scores the worst 510-token chunk, so long posts score high. Whole posts can't be targets; chunk-level scoring is next.
+- Alexey asked to parallelize with subagents. Started three in the background: (1) voice corpus: Substack chunks, raw notes, pre-LLM writing by Alexey -> `~/deslop/data/voice/`; (2) human targets: OpenWebText, Enron, SHP filtered to slop < 0.2 on pgx1 -> `~/deslop/data/human/targets.jsonl`; (3) training stack: `deslop-train` image, `sft.py`/`dpo.py`/`merge.py` and a smoke test on pgx2 -> `scripts/train/`.
