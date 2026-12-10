@@ -7,14 +7,21 @@ merged into phrases. Every reported phrase is verified by deleting it from the
 document and rescoring (doc-level delta, the number a writer cares about).
 
 Methods
-  occlusion  delete each sliding window of 3/5/8 words and each clause from
-             the chunk (in token space, no re-tokenization), rescore all
-             variants in big GPU batches; attribution = logit drop. Phrases
-             are the best non-overlapping deleted spans.
-  ig         integrated gradients on input embeddings (baseline = zeros, BOS
-             kept), midpoint Riemann sum; token attr = sum_d (x-x0)*avg_grad.
+  occlusion  (default, the faithful one) delete spans from the chunk in token
+             space (no re-tokenization) and rescore all variants in big GPU
+             batches; attribution = chunk logit drop. Stage 1: clauses + 4-word
+             windows (stride 2) + 8-word windows (stride 4), never across a
+             paragraph break; word heat = mean drop of the windows covering
+             it. Stage 2: 2/3/5-word windows inside the top 10 stage-1 spans.
+             Phrases = best non-overlapping spans, preferring a shorter span
+             that keeps >=80% of the drop.
+  ig         integrated gradients on input embeddings, fp32, 32 midpoint
+             steps, baseline = embedding of "." (zero baseline diverges:
+             RMSNorm makes the integrand ~1/alpha), BOS kept.
              Words = sum of their tokens; phrases = merged runs of top words.
-  gxi        gradient x input (one backward pass), same phrase merging as ig.
+  gxi        gradient x (input - baseline), one backward pass, same merging.
+  With several chunks (--chunks all) weights are multiplied by the chunk's
+  own score, so chunks that already read human are damped.
 
 Usage
   python highlight.py FILE.md [--method occlusion|ig|gxi] [--top 15]
