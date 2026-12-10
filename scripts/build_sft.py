@@ -1,0 +1,44 @@
+"""Build the SFT dataset from slopify pairs.
+
+Voice pairs get Alexey's voice system prompt (the one deslop uses at inference);
+human pairs get a neutral one, so "Alexey's voice" stays tied to his texts.
+Drafts must score at least MIN_DRAFT (field draft_slop, from slopify or gpu_score.py).
+Usage: python build_sft.py OUT_JSONL PAIRS_JSONL [PAIRS_JSONL ...]
+"""
+import random
+import re
+import sys
+
+from common import read_jsonl, write_jsonl
+from rewrite import SYSTEM as VOICE_SYSTEM
+
+NEUTRAL_SYSTEM = ("Rewrite the user's draft so it reads like a person wrote it. Keep every fact, "
+                  "name, number and link. Do not add facts. Return only the rewritten text.")
+MIN_DRAFT = 0.5
+
+
+def clean_target(text):
+    # Substack HTML conversion leaves a blank line between list items
+    text = re.sub(r"\n\n(?=- )", "\n", text)
+    return text.strip()
+
+
+def main(out, *paths):
+    rows, dropped = [], 0
+    for path in paths:
+        for p in read_jsonl(path):
+            if p.get("draft_slop") is None or p["draft_slop"] < MIN_DRAFT:
+                dropped += 1
+                continue
+            voice = p.get("kind") == "voice" or p["id"].startswith("substack/") or "~" in p["id"]
+            rows.append({"id": p["id"], "kind": "voice" if voice else "human",
+                         "system": VOICE_SYSTEM if voice else NEUTRAL_SYSTEM,
+                         "draft": p["draft"], "target": clean_target(p["target"])})
+    random.Random(5).shuffle(rows)
+    write_jsonl(out, rows)
+    n_voice = sum(r["kind"] == "voice" for r in rows)
+    print(f"{len(rows)} rows ({n_voice} voice), {dropped} dropped")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
