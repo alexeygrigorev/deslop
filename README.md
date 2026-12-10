@@ -27,3 +27,7 @@ Files:
 ## Slop scorer
 
 `stylint` from https://github.com/alexeygrigorev/stylint, installed with the `slop` extra in `~/deslop/stylint/.venv` on pgx2. The detector is `VoightKampffLabs/voi-slop-detect-380M@a109d591b8b62541f362d873765900380b2bd0ea` (pinned). The document score is the max over 510-token chunks. Short texts are noisy, so judge whole posts.
+
+## Moving files between the boxes
+
+The laptop route is slow (~3 MB/s). pgx2 can SSH to pgx1 over the direct link with a dedicated key: `ssh -i ~/.ssh/id_ed25519_pgx1 10.77.53.1` (pgx1 is 10.77.53.1, pgx2 is 10.77.53.2). A 19 GB model copies in about 1 minute: `sudo tar -C SRC -cf - DIR | ssh -i ~/.ssh/id_ed25519_pgx1 10.77.53.1 "tar -C DST -xf -"`. The key is labelled `deslop pgx2->pgx1` in pgx1's `~/.ssh/authorized_keys`; remove that line to revoke it.
