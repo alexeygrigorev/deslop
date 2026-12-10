@@ -64,3 +64,4 @@
 - `rewrite.py` keeps the input text in its output rows. `scripts/build_dpo.py`: real drafts -> chosen = lowest-slop on-policy sample below 0.2 with fact_keep >= 0.8 and length ratio 0.6-1.4, rejected = highest-slop sample above 0.5; slopified human drafts -> chosen = human target, rejected = highest-slop sample.
 - 21:50 pgx1: building `deslop-slopgpu` (pulls NGC pytorch 25.11) so pgx1 can run highlighter span labeling while it is idle between data generation and DPO sampling. Log `logs/build-slopgpu.log`.
 - 21:55 pgx1: span labeling started (`hl-label-pool`): `highlight.py --batch` occlusion over the 2,009-piece draft pool -> `~/deslop/data/hl/draft_pool_spans.jsonl` (labels for the span tagger). ~4 h expected.
+- 21:55 Round 2 drafts done: `data/pairs/sft_voice_s2.jsonl` (340) and `data/pairs/sft_human_r2.jsonl` (4,000), unscored; GPU scoring later so it does not slow SFT. SFT r1 at ~37% (lr 6.96e-5, loss 1.195), expected end ~23:20.
