@@ -58,6 +58,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--min-draft-slop", type=float, default=0.5)
+    ap.add_argument("--no-score", action="store_true",
+                    help="skip CPU scoring; score later with gpu_score.py --field draft")
     args = ap.parse_args()
 
     rows = read_jsonl(args.inputs)
@@ -73,6 +75,10 @@ def main():
     for r, d in zip(rows, drafts):
         if not d:
             dropped += 1
+            continue
+        if args.no_score:
+            pairs.append({"id": r["id"], "source": r.get("source", ""), "kind": r.get("kind", ""),
+                          "draft": d, "target": r["text"], "target_slop": r["slop"]})
             continue
         s = slop_score(d)
         # keep only drafts that really read as AI, otherwise the pair teaches nothing

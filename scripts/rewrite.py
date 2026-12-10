@@ -43,6 +43,7 @@ def main():
     ap.add_argument("--n", type=int, default=4)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--extra", default="{}", help="extra sampling params as JSON")
+    ap.add_argument("--no-score", action="store_true", help="skip CPU scoring; use gpu_score.py --field output")
     args = ap.parse_args()
     extra = json.loads(args.extra)
 
@@ -54,9 +55,11 @@ def main():
     results = []
     for (r, i), out in zip(jobs, outs):
         results.append({"id": r["id"], "source": r["source"], "sample": i, "input_slop": r["input_slop"],
-                        "output": out, "slop": slop_score(out),
+                        "output": out, "slop": None if args.no_score else slop_score(out),
                         "len_ratio": round(len(out.split()) / max(1, len(r["text"].split())), 2)})
     write_jsonl(args.out, results)
+    if args.no_score:
+        return
 
     first = [x["slop"] for x in results if x["sample"] == 0]
     best = {}
