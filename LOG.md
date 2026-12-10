@@ -34,3 +34,4 @@
 - Baseline Cadence-9B (same prompt, t=0.9, min_p 0.05, rep 1.02, n=4): single sample mean 0.430, median 0.329, 20/60 below 0.2; best-of-4 median 0.107, 39/60 (65%) below 0.2. twa best-of-4 20/30, podwiki 19/30. Length ratio 0.9-0.96. Much better than base Qwen, but below the 80% bar, not Alexey's voice, and CC BY-NC. Decision: fine-tune our own model; Cadence shows the recipe works.
 - Frontier eval set: 30 Claude Opus drafts in `~/deslop/data/eval/inputs_frontier.jsonl`, input median 0.934 (min 0.60, none below 0.2). Baselines on it running for base Qwen and Cadence.
 - 19:43 Alexey removed the `nemotron-transcribe` container on pgx2 to free memory (pgx2 was at 100/121 GB used).
+- `scripts/build_targets.py`: voice targets below 0.2 = 85 unique texts (22 Substack chunks + 63 pre-LLM, zoomcamp homeworks excluded), each repeated 4x -> `~/deslop/data/targets_voice.jsonl` (340 rows). Started `slopify.py` on them with base Qwen (pgx2) -> `data/pairs/sft_voice.jsonl`.
