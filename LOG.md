@@ -45,3 +45,4 @@
 - Round 1 human targets: balanced sample of 6,000 (openwebtext 2,500, shp 2,000, enron 1,500, seed 11), split in two halves -> `~/deslop/data/targets_human_r1_part{0,1}.jsonl` on pgx2.
 - Throughput changes: `slopify.py --workers` (default 32). pgx2 `deslop-vllm-base` restarted with `--max-num-seqs 128`. pgx1: stopped `deslop-vllm-cadence` (baselines done; `docker start deslop-vllm-cadence` brings it back), downloading Qwen3.5-9B there and queued `deslop-vllm-base` on pgx1 (port 8001, gpu util 0.45, 128 seqs).
 - Queued `slopify.py --no-score --workers 96`: part0 on pgx2, part1 on pgx1 (client runs on pgx2) -> `data/pairs/sft_human_r1_part{0,1}.jsonl`; logs `logs/slopify-h{0,1}.log`. Drafts get scored with the GPU scorer afterwards.
+- pgx1 vLLM starter hung: `pgrep -f` matched its own `bash -c` command line. Killed it and started `deslop-vllm-base` on pgx1 directly after the download finished. Lesson: wait on a PID, not on `pgrep -f` from inside `bash -c`.

@@ -43,7 +43,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu_score  # noqa: E402
 from gpu_score import CHUNK_TOKENS, FENCE_RE, MAX_CHUNKS, GpuScorer, Ultrabert  # noqa: E402
 
-WINDOWS = (3, 5, 8)
+COARSE = ((4, 2), (8, 4))  # (window words, stride)
+FINE = (2, 3, 5)
+REFINE_TOP = 10
 CLAUSE_END = re.compile(r"[,.;:!?—–)\]\"”]$")
 MAX_CLAUSE_WORDS = 30
 MAX_PHRASE_WORDS = 10
@@ -132,10 +134,17 @@ def delete_spans(text: str, spans) -> str:
 
 
 class Highlighter:
-    def __init__(self, compile: bool = False, ig_steps: int = 32, ig_batch: int = 8,
-                 token_budget: int = 32768):
+    def __init__(self, compile: bool = True, ig_steps: int = 32, ig_batch: int = 4,
+                 token_budget: int = 32768, ig_fp32: bool = True,
+                 ig_baseline: str = "token:."):
+        self.ig_baseline = ig_baseline
         self.sc = GpuScorer(compile=compile, token_budget=token_budget)
         self.model: Ultrabert = self.sc.model
+        if ig_fp32:  # separate fp32 copy for gradients (+1.5 GB)
+            from safetensors.torch import load_file
+            d = gpu_score.resolve_model_dir()
+            cfg = json.loads((d / "config.json").read_text())
+            self.model = Ultrabert(cfg, load_file(str(d / "model.safetensors")), self.sc.device, torch.float32)
         self.dev = self.sc.device
         self.ig_steps = ig_steps
         self.ig_batch = ig_batch
@@ -169,15 +178,35 @@ class Highlighter:
         with torch.enable_grad(), self._inject(embeds):
             return fwd(self.model, ids, mask)
 
+    def _baseline_vec(self, dtype):
+        """IG baseline embedding. 'zero' breaks IG here: RMSNorm makes the
+        integrand ~1/alpha near zero. 'mean' = mean vocab embedding rescaled to
+        the mean token norm; 'token:<s>' = embedding of that single token."""
+        if getattr(self, "_bvec", None) is None:
+            W = self.model.emb.float()
+            b = self.ig_baseline
+            if b == "zero":
+                v = torch.zeros(W.shape[1], device=W.device)
+            elif b == "mean":
+                v = W.mean(0)
+                v = v / v.norm() * W.norm(dim=1).mean()
+            elif b.startswith("token:"):
+                ids = self.sc.tok.encode(b[6:], add_special_tokens=False).ids
+                v = W[ids[0]]
+            else:
+                raise ValueError(b)
+            self._bvec = v
+        return self._bvec.to(dtype)
+
     def grad_attr(self, seq: list[int], method: str) -> tuple[list[float], float, float]:
         """Token attributions (without BOS); also f(x) and f(baseline) logits."""
         ids = torch.tensor(seq, device=self.dev)
         E = self.model.emb[ids].detach()  # S,D
-        base = torch.zeros_like(E)
+        base = self._baseline_vec(E.dtype).expand_as(E).clone()
         base[0] = E[0]  # keep BOS
         diff = (E - base).float()
         S = len(seq)
-        if method == "gxi":
+        if method == "gxi":  # gradient at x times (x - baseline)
             alphas = torch.ones(1)
         else:
             alphas = (torch.arange(self.ig_steps, dtype=torch.float32) + 0.5) / self.ig_steps
@@ -194,7 +223,7 @@ class Highlighter:
         with torch.no_grad():
             m1 = torch.ones((1, S), dtype=torch.long, device=self.dev)
             fx = self._fwd_embeds(E[None], m1).item()
-            f0 = self._fwd_embeds(base[None], m1).item() if method == "ig" else 0.0
+            f0 = self._fwd_embeds(base[None], m1).item()
         return attr[1:].tolist(), fx, f0
 
     # ---- core: per-chunk word weights + candidate phrases
@@ -222,34 +251,64 @@ class Highlighter:
                         if w >= 0:
                             r["w"][w] += v
                     r["cands"] += merge_phrases(d, r["w"], d.chunk_words(c), c)
+        for d, r in zip(docs, res):
+            # several chunks: damp chunks that already read human, so the ranking
+            # (and the heat) favours chunks that drive the score
+            if len(r["sel"]) > 1:
+                cs = {c: sig(r["chunk_logits"][c]) for c in r["sel"]}
+                for c in r["sel"]:
+                    for w in d.chunk_words(c):
+                        r["w"][w] *= cs[c]
+                for x in r["cands"]:
+                    x["attr"] *= cs[x["chunk"]]
         return res
 
     def _occlusion(self, docs, res):
-        seqs, meta = [], []
+        """Two stages: coarse windows (4/2, 8/4) + clauses, then fine windows
+        (2, 3, 5 words, stride 1) inside the top coarse spans."""
+        cover = [[[0.0, 0] for _ in d.words] for d in docs]
+        stage1 = []
         for di, (d, r) in enumerate(zip(docs, res)):
             for c in r["sel"]:
                 cw = d.chunk_words(c)
-                spans = set()
-                for size in WINDOWS:
-                    for i in range(0, max(len(cw) - size + 1, 0)):
-                        spans.add((i, i + size))
-                for i, j in clause_spans(d, cw):
-                    spans.add((i, j))
-                for i, j in sorted(spans):
-                    seqs.append(d.seq(c, set(cw[i:j])))
-                    meta.append((di, c, cw[i], cw[j - 1], j - i))
-        lg = self.sc.logits(seqs) if seqs else []
-        cover = [[[0.0, 0] for _ in d.words] for d in docs]
-        for (di, c, w0, w1, size), v in zip(meta, lg):
-            delta = res[di]["chunk_logits"][c] - v
-            res[di]["cands"].append({"chunk": c, "w0": w0, "w1": w1, "attr": delta})
-            if size in WINDOWS:
-                for w in range(w0, w1 + 1):
-                    cover[di][w][0] += delta
-                    cover[di][w][1] += 1
+                spans = set(clause_spans(d, cw))
+                for size, stride in COARSE:
+                    for i in range(0, max(len(cw) - size, 0) + stride, stride):
+                        j = min(i + size, len(cw))
+                        if j - i >= 2 and not crosses_par(d, cw, i, j):
+                            spans.add((i, j))
+                stage1 += [(di, c, i, j) for i, j in spans]
+        got = self._score_spans(docs, res, stage1)
+        for (di, c, i, j), delta in zip(stage1, got):
+            cw = docs[di].chunk_words(c)
+            res[di]["cands"].append({"chunk": c, "w0": cw[i], "w1": cw[j - 1], "attr": delta})
+            for w in cw[i:j]:
+                cover[di][w][0] += delta
+                cover[di][w][1] += 1
+        stage2 = set()
+        for di, (d, r) in enumerate(zip(docs, res)):
+            for c in r["sel"]:
+                cw = d.chunk_words(c)
+                pos = {w: k for k, w in enumerate(cw)}
+                top = sorted((x for x in r["cands"] if x["chunk"] == c), key=lambda x: -x["attr"])[:REFINE_TOP]
+                for x in top:
+                    i0, j0 = pos[x["w0"]], pos[x["w1"]] + 1
+                    for size in FINE:
+                        for i in range(i0, j0 - size + 1):
+                            stage2.add((di, c, i, i + size))
+        stage2 = sorted(stage2)
+        got = self._score_spans(docs, res, stage2)
+        for (di, c, i, j), delta in zip(stage2, got):
+            cw = docs[di].chunk_words(c)
+            res[di]["cands"].append({"chunk": c, "w0": cw[i], "w1": cw[j - 1], "attr": delta})
         for di, r in enumerate(res):
             r["w"] = [s / n if n else 0.0 for s, n in cover[di]]
             r["cands"] = pick_occlusion(r["cands"])
+
+    def _score_spans(self, docs, res, spans):
+        seqs = [docs[di].seq(c, set(docs[di].chunk_words(c)[i:j])) for di, c, i, j in spans]
+        lg = self.sc.logits(seqs) if seqs else []
+        return [res[di]["chunk_logits"][c] - v for (di, c, _, _), v in zip(spans, lg)]
 
     # ---- public
 
@@ -287,6 +346,10 @@ class Highlighter:
                 p["doc_delta"] = round(o["score"] - sig(v), 4)
                 p["doc_logit_delta"] = round(o["logit"] - v, 4)
         return outs
+
+
+def crosses_par(d: Doc, cw, i, j) -> bool:
+    return any("\n" in d.text[d.words[cw[k]][1]:d.words[cw[k + 1]][0]] for k in range(i, j - 1))
 
 
 def clause_spans(d: Doc, cw: list[int]):
@@ -470,7 +533,9 @@ def run_eval(hl: Highlighter, files: list[str], n: int, methods: list[str], fiel
             for t, r in zip(pool, res):
                 ph = r["phrases"][:k]
                 tgt_texts.append(delete_spans(t, [(p["start"], p["end"]) for p in ph]))
-                wspans = [(w["start"], w["end"]) for w in r["words"]]
+                d = Doc(t, hl.sc)  # random spans only inside the max chunk, like the method
+                mc = max(range(len(r["chunk_scores"])), key=lambda c: r["chunk_scores"][c])
+                wspans = [d.words[i] for i in d.chunk_words(mc)]
                 for _ in range(seeds):
                     rnd_texts.append(delete_spans(t, random_spans(wspans, [p["words"] for p in ph], rng)))
             tl = hl.doc_logits(tgt_texts)
@@ -520,7 +585,10 @@ def main():
     ap.add_argument("--json", nargs="?", const="-", help="write JSON (default stdout)")
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("--ig-steps", type=int, default=32)
-    ap.add_argument("--compile", action="store_true", help="torch.compile the scorer (~60 s once)")
+    ap.add_argument("--ig-baseline", default="token:.", help="zero | mean | token:<text>")
+    ap.add_argument("--ig-bf16", action="store_true", help="gradients in bf16 (faster, IG completeness worse)")
+    ap.add_argument("--no-compile", action="store_true",
+                    help="skip torch.compile (saves ~60 s warm-up, occlusion ~4x slower)")
     ap.add_argument("--batch", nargs=2, metavar=("IN", "OUT"), help="JSONL in -> JSONL out")
     ap.add_argument("--field", default="text")
     ap.add_argument("--docs-per-pass", type=int, default=64)
@@ -532,7 +600,7 @@ def main():
     ap.add_argument("--methods", default="occlusion,ig,gxi")
     a = ap.parse_args()
 
-    hl = Highlighter(compile=a.compile, ig_steps=a.ig_steps)
+    hl = Highlighter(compile=not a.no_compile, ig_steps=a.ig_steps, ig_fp32=not a.ig_bf16, ig_baseline=a.ig_baseline)
 
     if a.eval:
         run_eval(hl, a.eval, a.n, a.methods.split(","), a.field, a.min_score, a.max_words)
@@ -585,9 +653,10 @@ def main():
         return
     print(f"slop score {r['score']:.3f} ({band}), chunks {r['chunk_scores']}, method {a.method}, {el:.1f}s\n")
     print(text if a.no_color else render_ansi(text, r["words"]))
-    print("\nTop phrases (attr = chunk logit attribution, dscore = doc score drop when deleted):")
+    print("\nTop phrases (attr = chunk logit attribution, dlogit/dscore = doc logit/score drop when deleted):")
     for i, p in enumerate(r["phrases"]):
-        print(f"{i + 1:3d}. attr {p['weight']:+7.3f}  dscore {p.get('doc_delta', 0):+.3f}  {p['text']!r}")
+        print(f"{i + 1:3d}. attr {p['weight']:+7.3f}  dlogit {p.get('doc_logit_delta', 0):+6.2f}  "
+              f"dscore {p.get('doc_delta', 0):+.3f}  {p['text']!r}")
 
 
 if __name__ == "__main__":
