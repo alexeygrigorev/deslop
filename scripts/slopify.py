@@ -1,0 +1,82 @@
+"""Make SFT pairs: turn low-slop human texts into AI-sounding drafts with a local model.
+
+The pair is (sloppy draft -> original human text). Facts match by construction.
+Usage: python slopify.py --url http://localhost:8001/v1 --model qwen35-9b \
+    --inputs ../data/human/targets.jsonl --out ../data/pairs/sft.jsonl [--limit N]
+"""
+import argparse
+import json
+import random
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+from common import read_jsonl, slop_score, write_jsonl
+
+STYLES = [
+    "Rewrite this as a polished LinkedIn post. Make it engaging and professional.",
+    "Rewrite this as a professional blog article with a clear structure, headings and a strong conclusion.",
+    "Polish this text so it sounds clear, professional and well-structured.",
+    "Rewrite this as an informative article for a newsletter. Make it compelling and insightful.",
+    "Improve the writing of this text. Make it more engaging and impactful.",
+    "Turn this into a well-organized explainer with an introduction, key points and takeaways.",
+]
+TAIL = " Keep all facts, names and numbers. Return only the rewritten text."
+
+
+def call(url, model, text, instruction, seed):
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": instruction + TAIL + "\n\n" + text}],
+        "temperature": 0.8,
+        "max_tokens": 1500,
+        "seed": seed,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    req = urllib.request.Request(
+        url + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return json.load(r)["choices"][0]["message"]["content"].strip()
+    except Exception as e:  # one failed request should not kill a long run
+        print("request failed:", e)
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", required=True)
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--inputs", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--min-draft-slop", type=float, default=0.5)
+    args = ap.parse_args()
+
+    rows = read_jsonl(args.inputs)
+    rng = random.Random(7)
+    rng.shuffle(rows)
+    if args.limit:
+        rows = rows[: args.limit]
+    styles = [rng.choice(STYLES) for _ in rows]
+    with ThreadPoolExecutor(32) as ex:
+        drafts = list(ex.map(lambda a: call(args.url, args.model, a[0]["text"], a[1], a[2]),
+                             [(r, s, i) for i, (r, s) in enumerate(zip(rows, styles))]))
+    pairs, dropped = [], 0
+    for r, d in zip(rows, drafts):
+        if not d:
+            dropped += 1
+            continue
+        s = slop_score(d)
+        # keep only drafts that really read as AI, otherwise the pair teaches nothing
+        if s < args.min_draft_slop:
+            dropped += 1
+            continue
+        pairs.append({"id": r["id"], "source": r.get("source", ""), "draft": d, "draft_slop": s,
+                      "target": r["text"], "target_slop": r["slop"]})
+    write_jsonl(args.out, pairs)
+    print(f"{len(pairs)} pairs, {dropped} dropped")
+
+
+if __name__ == "__main__":
+    main()

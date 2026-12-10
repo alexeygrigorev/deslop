@@ -75,3 +75,14 @@ Splits: hold out about 10% of posts from each source for eval. All Substack post
 - Qwen3.5 support in vLLM and TRL on aarch64 + GB10: check the versions in the containers first.
 - Substack posts are LLM-edited; if they score high, drop them as targets and keep them only for eval.
 - Alexey's raw notes are transcripts: human, but not good writing. Use them as fact sources, not as targets.
+
+## Added 2026-12-10: self-improvement rounds (rejection sampling + DPO)
+
+The target is the detector score itself (below 0.2 in Alexey's voice), so after SFT add rounds aimed straight at it:
+
+1. For each real AI draft (writing-assistant articles and podwiki, minus eval), sample 8 rewrites from the current model.
+2. Keep rewrites below 0.2 that pass the facts check and have no plain-`stylint` hard tells. Fine-tune on those (rejection-sampling SFT).
+3. DPO pairs from the same samples: chosen = lowest score that passes facts, rejected = highest score. Mix with the human-target pairs.
+4. Repeat while the eval share below 0.2 keeps rising. Read 20 outputs by hand each round to catch detector gaming.
+
+Throughput: vLLM on one GB10 does ~190 tokens/s at 16 concurrent requests for a 9B bf16 model. Use 64-128 concurrent requests (`--max-num-seqs 128`) and both boxes for data generation.
