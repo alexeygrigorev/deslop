@@ -17,9 +17,19 @@ NEUTRAL_SYSTEM = ("Rewrite the user's draft so it reads like a person wrote it. 
 MIN_DRAFT = 0.5
 
 
+TOC_RE = re.compile(r"^#+ *(?:In this article|Table of contents|Contents)\s*\n+(?:[ \t]*[-*] .*\n?)+", re.M | re.I)
+ANCHOR_RE = re.compile(r"\[([^\]]+)\]\(#[^)]*\)")
+DASH_RE = re.compile(r"\s*[—–]\s*")
+
+
 def clean_target(text):
     # Substack HTML conversion leaves a blank line between list items
     text = re.sub(r"\n\n(?=- )", "\n", text)
+    # a few DTC blog targets start with a table of contents; SFT r1 copied it into rewrites
+    text = TOC_RE.sub("", text)
+    text = ANCHOR_RE.sub(r"\1", text)
+    # stylint bans em and en dashes
+    text = DASH_RE.sub(", ", text)
     return text.strip()
 
 
