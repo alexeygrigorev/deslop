@@ -81,3 +81,4 @@
 - Queued `scripts/r2_sft.sh` on pgx2: after the r1 eval, stop pgx2 vLLM, GPU-score round-2 drafts, `build_sft.py` on all round 1+2 pairs with cleaned targets -> `data/sft_r2.jsonl`, SFT r2 from base, 2 epochs, lr 2e-4 -> `/runs/sft-r2`.
 - 23:52 Copied `deslop-train` image (198 s via `docker save | ssh docker load` over the direct link) and train scripts to pgx1, so DPO can train on pgx1 while SFT r2 trains on pgx2.
 - 23:40 SFT r1 on the frontier set (29 prose inputs, n=4): single median 0.639, 0 below 0.2; best-of-4 median 0.476, 0/29, facts 0.60. Base Qwen best-of-4 0.894 (facts 0.98); Cadence 0.350, 8/29 (facts 0.57).
+- 23:41 SFT r2 started on pgx2: `data/sft_r2.jsonl` 9,849 rows (657 voice), 816 dropped (draft < 0.5); 2 epochs, lr 2e-4, save every 300 steps. Expected end ~06:45. Output now unbuffered. In parallel on pgx1: DPO sampling (~770/8,400 at 23:51) and a 3-pass iterative rewrite test of r1 on 10 frontier drafts (`scripts/multipass.py`).
