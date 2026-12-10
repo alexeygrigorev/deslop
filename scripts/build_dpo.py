@@ -37,21 +37,32 @@ def main():
     ap.add_argument("--real", help="samples on real AI drafts")
     ap.add_argument("--human", help="samples on slopified human drafts")
     ap.add_argument("--pairs", nargs="*", default=[], help="SFT pair files (draft/target) for --human")
+    ap.add_argument("--margin", type=float, default=0.0,
+                    help="relative mode for real drafts: chosen need not be below GATE, only MARGIN below rejected")
     args = ap.parse_args()
 
     rows, stats = [], collections.Counter()
     if args.real:
         for rid, samples in by_id(args.real).items():
             src = samples[0]["input"]
-            good = [s for s in samples if s["slop"] < GATE and length_ok(src, s["output"])
-                    and fact_keep(src, s["output"]) >= MIN_FACTS]
-            bad = [s for s in samples if s["slop"] > REJECT_MIN]
+            ok = [s for s in samples if length_ok(src, s["output"]) and fact_keep(src, s["output"]) >= MIN_FACTS]
+            if args.margin:
+                good = ok
+                bad = samples
+            else:
+                good = [s for s in ok if s["slop"] < GATE]
+                bad = [s for s in samples if s["slop"] > REJECT_MIN]
             if not good or not bad:
                 stats["real_skipped"] += 1
                 continue
+            chosen = min(good, key=lambda s: s["slop"])
+            rejected = max(bad, key=lambda s: s["slop"])
+            if rejected["slop"] - chosen["slop"] < max(args.margin, 1e-9):
+                stats["real_skipped"] += 1
+                continue
             rows.append({"id": rid, "kind": "real", "system": VOICE_SYSTEM, "prompt": src,
-                         "chosen": min(good, key=lambda s: s["slop"])["output"],
-                         "rejected": max(bad, key=lambda s: s["slop"])["output"]})
+                         "chosen": chosen["output"], "rejected": rejected["output"],
+                         "chosen_slop": chosen["slop"], "rejected_slop": rejected["slop"]})
             stats["real"] += 1
     if args.human:
         targets = {}
