@@ -96,3 +96,7 @@ Goal: a model that highlights the AI-sounding spans in one pass, built without m
 3. Extra labels from edit pairs: in (draft -> human target) and (deslop input -> output) pairs, spans that were changed and whose removal lowers the score.
 4. Train a token-classification tagger (start from the detector's own encoder, or a small ModernBERT-class encoder) to predict the span weights. Check it against occlusion on held-out texts: overlap of top spans and the deletion score drop.
 5. Ship it as `deslop --highlight FILE` (terminal colors and HTML) and use the spans to steer rewrites (rewrite only flagged sentences, keep the rest of the text).
+
+## Eval rule (Alexey, 2026-12-10)
+
+Numbers are not enough. For every eval, read at least 10 outputs side by side with their inputs (mix of twa, podwiki and frontier; best and worst scores) before reporting: grammatical, complete, facts kept, nothing invented, no truncation, no odd unicode or detector gaming, sounds like Alexey. Quote one good and one bad example in LOG.md.
