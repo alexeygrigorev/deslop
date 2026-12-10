@@ -65,3 +65,4 @@
 - 21:50 pgx1: building `deslop-slopgpu` (pulls NGC pytorch 25.11) so pgx1 can run highlighter span labeling while it is idle between data generation and DPO sampling. Log `logs/build-slopgpu.log`.
 - 21:55 pgx1: span labeling started (`hl-label-pool`): `highlight.py --batch` occlusion over the 2,009-piece draft pool -> `~/deslop/data/hl/draft_pool_spans.jsonl` (labels for the span tagger). ~4 h expected.
 - 21:55 Round 2 drafts done: `data/pairs/sft_voice_s2.jsonl` (340) and `data/pairs/sft_human_r2.jsonl` (4,000), unscored; GPU scoring later so it does not slow SFT. SFT r1 at ~37% (lr 6.96e-5, loss 1.195), expected end ~23:20.
+- Span labels check (`data/hl/draft_pool_spans.jsonl`, field `highlight`: score, logit, chunk_scores, words with weights, phrases): ~1,500 texts/h on pgx1. Top phrases are short fragments on known tells, e.g. 'model. Instead of', 'call: it reformulates', 'an agent:'. The tagger will learn per-word weights; phrase merging can be tuned later.
