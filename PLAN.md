@@ -86,3 +86,13 @@ The target is the detector score itself (below 0.2 in Alexey's voice), so after 
 4. Repeat while the eval share below 0.2 keeps rising. Read 20 outputs by hand each round to catch detector gaming.
 
 Throughput: vLLM on one GB10 does ~190 tokens/s at 16 concurrent requests for a 9B bf16 model. Use 64-128 concurrent requests (`--max-num-seqs 128`) and both boxes for data generation.
+
+## Added 2026-12-10: span highlighter model (Alexey)
+
+Goal: a model that highlights the AI-sounding spans in one pass, built without manual labels.
+
+1. `scripts/highlight.py`: attribution on the GPU scorer (integrated gradients and span occlusion), validated by deleting flagged phrases vs random spans.
+2. Labels: run the most faithful method in batch over ~50k texts (eval-excluded drafts, slopified drafts, human corpus, deslop outputs), giving per-word weights.
+3. Extra labels from edit pairs: in (draft -> human target) and (deslop input -> output) pairs, spans that were changed and whose removal lowers the score.
+4. Train a token-classification tagger (start from the detector's own encoder, or a small ModernBERT-class encoder) to predict the span weights. Check it against occlusion on held-out texts: overlap of top spans and the deletion score drop.
+5. Ship it as `deslop --highlight FILE` (terminal colors and HTML) and use the spans to steer rewrites (rewrite only flagged sentences, keep the rest of the text).
