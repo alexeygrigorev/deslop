@@ -58,13 +58,14 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=32)
+    ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--min-draft-slop", type=float, default=0.5)
     ap.add_argument("--no-score", action="store_true",
                     help="skip CPU scoring; score later with gpu_score.py --field draft")
     args = ap.parse_args()
 
     rows = read_jsonl(args.inputs)
-    rng = random.Random(7)
+    rng = random.Random(args.seed)
     rng.shuffle(rows)
     if args.limit:
         rows = rows[: args.limit]
