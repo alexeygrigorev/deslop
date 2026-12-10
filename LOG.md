@@ -35,3 +35,4 @@
 - Frontier eval set: 30 Claude Opus drafts in `~/deslop/data/eval/inputs_frontier.jsonl`, input median 0.934 (min 0.60, none below 0.2). Baselines on it running for base Qwen and Cadence.
 - 19:43 Alexey removed the `nemotron-transcribe` container on pgx2 to free memory (pgx2 was at 100/121 GB used).
 - `scripts/build_targets.py`: voice targets below 0.2 = 85 unique texts (22 Substack chunks + 63 pre-LLM, zoomcamp homeworks excluded), each repeated 4x -> `~/deslop/data/targets_voice.jsonl` (340 rows). Started `slopify.py` on them with base Qwen (pgx2) -> `data/pairs/sft_voice.jsonl`.
+- Frontier eval set (30 Claude Opus drafts, input median 0.934): Cadence-9B single 5/30 below 0.2 (median 0.531), best-of-4 8/30 (median 0.355). Base Qwen single 0/30 (0.938), best-of-4 0/30 (0.898). Frontier drafts are the hardest source; they are the main target for Alexey's use (deslopping Claude's texts).

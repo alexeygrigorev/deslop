@@ -71,29 +71,32 @@ class Ultrabert(torch.nn.Module):
         self.eps = cfg["rms_norm_eps"]
         self.window = cfg["sliding_window"]
         self.full = [t == "full_attention" for t in cfg["layer_types"]]
-        g = lambda k: sd[k].to(device=device, dtype=dtype)  # noqa: E731
+        def g(k):
+            return torch.nn.Parameter(sd[k].to(device=device, dtype=dtype), requires_grad=False)
+        def cat(keys):
+            w = torch.cat([sd[k] for k in keys], 0).to(device=device, dtype=dtype)
+            return torch.nn.Parameter(w, requires_grad=False)
+
         p = "ultrabert."
         self.emb = g(p + "embed_tokens.weight")
-        self.layers = []
+        self.layers = torch.nn.ModuleList()
         for i in range(cfg["num_hidden_layers"]):
             q = f"{p}layers.{i}."
-            self.layers.append({
+            self.layers.append(torch.nn.ParameterDict({
                 "ln1": g(q + "input_layernorm.weight"),
-                "qkv": torch.cat([g(q + f"self_attn.{n}_proj.weight") for n in "qkv"], 0),
+                "qkv": cat([q + f"self_attn.{n}_proj.weight" for n in "qkv"]),
                 "o": g(q + "self_attn.o_proj.weight"),
                 "ln2": g(q + "post_attention_layernorm.weight"),
-                "gu": torch.cat([g(q + "mlp.gate_proj.weight"), g(q + "mlp.up_proj.weight")], 0),
+                "gu": cat([q + "mlp.gate_proj.weight", q + "mlp.up_proj.weight"]),
                 "down": g(q + "mlp.down_proj.weight"),
-            })
+            }))
         self.norm = g(p + "norm.weight")
-        self.cls_w = sd["classifier.weight"].to(device=device, dtype=torch.float32)
-        self.cls_b = sd["classifier.bias"].to(device=device, dtype=torch.float32)
+        self.register_buffer("cls_w", sd["classifier.weight"].to(device=device, dtype=torch.float32))
+        self.register_buffer("cls_b", sd["classifier.bias"].to(device=device, dtype=torch.float32))
         rp = cfg["rope_parameters"]
         half = torch.arange(0, self.D, 2, dtype=torch.int64, device=device).float() / self.D
-        self.inv_freq = {
-            "full": 1.0 / (rp["full_attention"]["rope_theta"] ** half),
-            "sliding": 1.0 / (rp["sliding_attention"]["rope_theta"] ** half),
-        }
+        self.register_buffer("if_full", 1.0 / (rp["full_attention"]["rope_theta"] ** half))
+        self.register_buffer("if_sliding", 1.0 / (rp["sliding_attention"]["rope_theta"] ** half))
 
     def _rms(self, x, w):
         xf = x.float()
@@ -102,7 +105,7 @@ class Ultrabert(torch.nn.Module):
 
     def _rope(self, S, kind, device):
         pos = torch.arange(S, device=device, dtype=torch.float32)
-        f = torch.outer(pos, self.inv_freq[kind])
+        f = torch.outer(pos, self.if_full if kind == "full" else self.if_sliding)
         emb = torch.cat([f, f], -1)
         return emb.cos().to(self.dtype)[None, None], emb.sin().to(self.dtype)[None, None]
 
@@ -112,7 +115,7 @@ class Ultrabert(torch.nn.Module):
         rot = torch.cat([-x[..., h:], x[..., :h]], -1)
         return x * cos + rot * sin
 
-    @torch.inference_mode()
+    @torch.no_grad()
     def forward(self, ids: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         B, S = ids.shape
         dev = ids.device
@@ -147,7 +150,8 @@ class Ultrabert(torch.nn.Module):
 
 class GpuScorer:
     def __init__(self, model_dir: str | None = None, device: str = "cuda",
-                 dtype: str = "bf16", token_budget: int = 32768, max_batch: int = 128):
+                 dtype: str = "bf16", token_budget: int = 32768, max_batch: int = 128,
+                 compile: bool = True):
         from safetensors.torch import load_file
         from tokenizers import Tokenizer
 
@@ -161,6 +165,9 @@ class GpuScorer:
             torch.backends.cuda.matmul.allow_tf32 = False
         self.device = torch.device(device)
         self.model = Ultrabert(cfg, load_file(str(d / "model.safetensors")), self.device, dt)
+        # torch.compile fuses RoPE/RMSNorm/SiLU elementwise ops: ~2x faster,
+        # ~60 s one-off compile. dynamic=True avoids recompiles per shape.
+        self.fwd = torch.compile(self.model.forward, dynamic=True) if compile else self.model.forward
         self.token_budget = token_budget
         self.max_batch = max_batch
         self.stats = {"docs": 0, "chunks": 0}
@@ -197,7 +204,7 @@ class GpuScorer:
             for r, s in enumerate(batch):
                 ids[r, : len(s)] = torch.tensor(s)
                 mask[r, : len(s)] = 1
-            out = self.model(ids.to(self.device, non_blocking=True),
+            out = self.fwd(ids.to(self.device, non_blocking=True),
                              mask.to(self.device, non_blocking=True)).cpu().tolist()
             for r, i in enumerate(order[pos:end]):
                 res[i] = out[r]
@@ -240,9 +247,11 @@ def main() -> None:
     ap.add_argument("--docs-per-pass", type=int, default=2000,
                     help="documents tokenized and scored together per pass")
     ap.add_argument("--model-dir", default=None)
+    ap.add_argument("--no-compile", action="store_true")
     a = ap.parse_args()
 
-    sc = GpuScorer(a.model_dir, dtype=a.dtype, token_budget=a.token_budget)
+    sc = GpuScorer(a.model_dir, dtype=a.dtype, token_budget=a.token_budget,
+                   compile=not a.no_compile)
     t0 = time.time()
     n = 0
     with open(a.inp, encoding="utf-8") as fi, open(a.out, "w", encoding="utf-8") as fo:

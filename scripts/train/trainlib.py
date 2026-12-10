@@ -4,6 +4,11 @@ import time
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, TrainerCallback
+import trl.kernels.chunked_logprob as _clp
+
+# TRL's chunked log-prob backward calls torch.addmm(..., out_dtype=float32) on mixed fp32/bf16 tiles, which the
+# NGC torch 2.10a build rejects ("self and mat2 must have the same dtype"). Use its plain fp32 addmm path instead.
+_clp._MM_OUT_DTYPE = False
 
 DEFAULT_SYSTEM = (
     "Rewrite the user's draft so it reads like a person wrote it. Keep every fact, "
