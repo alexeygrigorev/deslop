@@ -80,3 +80,4 @@
 - 23:45 DPO prompts r1: draft-pool pieces with input slop >= 0.5 (from the span-labeling scores) and prose share >= 0.6 -> 1,400 (podwiki 1,204, twa 196) in `data/dpo_prompts_r1.jsonl`. Sampling from SFT r1 on pgx1 (`deslop-vllm-r1`, port 8003), n=6, t=1.0, min_p 0.05 -> `data/pairs/dpo_samples_r1.jsonl`. `rewrite.py --workers` added.
 - Queued `scripts/r2_sft.sh` on pgx2: after the r1 eval, stop pgx2 vLLM, GPU-score round-2 drafts, `build_sft.py` on all round 1+2 pairs with cleaned targets -> `data/sft_r2.jsonl`, SFT r2 from base, 2 epochs, lr 2e-4 -> `/runs/sft-r2`.
 - 23:52 Copied `deslop-train` image (198 s via `docker save | ssh docker load` over the direct link) and train scripts to pgx1, so DPO can train on pgx1 while SFT r2 trains on pgx2.
+- 23:40 SFT r1 on the frontier set (29 prose inputs, n=4): single median 0.639, 0 below 0.2; best-of-4 median 0.476, 0/29, facts 0.60. Base Qwen best-of-4 0.894 (facts 0.98); Cadence 0.350, 8/29 (facts 0.57).
