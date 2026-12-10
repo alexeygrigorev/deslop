@@ -43,13 +43,14 @@ def main():
     ap.add_argument("--n", type=int, default=4)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--extra", default="{}", help="extra sampling params as JSON")
+    ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--no-score", action="store_true", help="skip CPU scoring; use gpu_score.py --field output")
     args = ap.parse_args()
     extra = json.loads(args.extra)
 
     rows = read_jsonl(args.inputs)
     jobs = [(r, i) for r in rows for i in range(args.n)]
-    with ThreadPoolExecutor(16) as ex:
+    with ThreadPoolExecutor(args.workers) as ex:
         outs = list(ex.map(lambda j: call(args.url, args.model, j[0]["text"], args.temperature, extra), jobs))
 
     results = []
