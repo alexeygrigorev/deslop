@@ -13,7 +13,7 @@ from common import clean_markdown, slop_score, write_jsonl
 
 SRC = Path.home() / "deslop/src/telegram-writing-assistant/inbox/used"
 OUT = "../data/voice/notes.jsonl"
-NAME_RE = re.compile(r"^(\d{8})_\d{6}_(AlexeyDTC|alexey)_msg\w+?(_transcript)?\.(md|txt)$")
+NAME_RE = re.compile(r"^(\d{8})_\d{6}_(AlexeyDTC|alexey)_msg[0-9a-z]+?(_transcript)?\.(md|txt)$")
 CYR = re.compile(r"[А-Яа-яЁё]")
 LAT = re.compile(r"[A-Za-z]")
 

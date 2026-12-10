@@ -19,6 +19,13 @@ STYLES = [
     "Rewrite this as an informative article for a newsletter. Make it compelling and insightful.",
     "Improve the writing of this text. Make it more engaging and impactful.",
     "Turn this into a well-organized explainer with an introduction, key points and takeaways.",
+    # frontier-model habits: Alexey's real drafts come from Claude/GPT, not only small models
+    "You are a world-class ghostwriter. Rewrite this as a confident, punchy post with a strong hook, "
+    "short punchy lines, a bolded key insight, and a memorable closing line.",
+    "Rewrite this the way a top tech writer would for a newsletter: open with a striking observation, "
+    "use a few groups of three, add a 'here is the thing' turn, and end with a takeaway.",
+    "Rewrite this as a thoughtful essay. Frame the core tension, contrast what people expect with what "
+    "actually happens, and close by zooming out to the bigger picture.",
 ]
 TAIL = " Keep all facts, names and numbers. Return only the rewritten text."
 
