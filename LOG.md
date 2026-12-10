@@ -59,3 +59,4 @@
 - Note: container and vLLM logs on the PGX boxes are in UTC; the boxes and this log use CET (UTC+1).
 - `scripts/voice_judge_pack.py`: blind A/B voice pack (our best sample vs baseline best sample per eval id, random A/B, 3 reference Substack sections by Alexey) + hidden key; dry run on the baselines works.
 - SFT r1 shows no loss lines after 15 min although the GPU is at 95%: Python stdout is block-buffered in a detached container without a TTY. Added `-e PYTHONUNBUFFERED=1` to `train/run.sh` for later runs; r1 progress is checked by checkpoint-200 (save every 200 steps; 366 steps total).
+- 21:21 SFT r1 confirmed training (output was buffered): epoch 0.13 after 17 min, loss 1.25-1.45, grad norm ~0.4, token accuracy ~0.67. Expected end ~23:15.
