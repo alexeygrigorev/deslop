@@ -54,7 +54,7 @@ def main():
 
     results = []
     for (r, i), out in zip(jobs, outs):
-        results.append({"id": r["id"], "source": r["source"], "sample": i, "input_slop": r["input_slop"],
+        results.append({"id": r["id"], "source": r.get("source", ""), "sample": i, "input_slop": r.get("input_slop"), "input": r["text"],
                         "output": out, "slop": None if args.no_score else slop_score(out),
                         "len_ratio": round(len(out.split()) / max(1, len(r["text"].split())), 2)})
     write_jsonl(args.out, results)

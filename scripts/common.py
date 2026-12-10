@@ -55,3 +55,18 @@ def slop_score(text: str) -> float:
     if _engine is None:
         _engine = slop._load_engine()
     return round(slop.score_text(text, engine=_engine).score, 4)
+
+
+TOKEN_FACT_RE = re.compile(r"\b(?:\d[\d.,%]*|[A-Z][A-Za-z0-9]+(?:[-.][A-Za-z0-9]+)*)\b|https?://\S+")
+
+
+def fact_keep(source: str, output: str) -> float:
+    """Share of numbers, capitalized names and links from source that appear in output.
+
+    A cheap proxy for fact preservation; sentence-initial words count too, so it is an
+    underestimate, and it is used only to filter preferred samples."""
+    facts = {m.group(0).rstrip(".,") for m in TOKEN_FACT_RE.finditer(source)}
+    facts = {f for f in facts if len(f) > 1}
+    if not facts:
+        return 1.0
+    return sum(f in output for f in facts) / len(facts)
