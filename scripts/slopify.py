@@ -57,6 +57,7 @@ def main():
     ap.add_argument("--inputs", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=32)
     ap.add_argument("--min-draft-slop", type=float, default=0.5)
     ap.add_argument("--no-score", action="store_true",
                     help="skip CPU scoring; score later with gpu_score.py --field draft")
@@ -68,7 +69,7 @@ def main():
     if args.limit:
         rows = rows[: args.limit]
     styles = [rng.choice(STYLES) for _ in rows]
-    with ThreadPoolExecutor(32) as ex:
+    with ThreadPoolExecutor(args.workers) as ex:
         drafts = list(ex.map(lambda a: call(args.url, args.model, a[0]["text"], a[1], a[2]),
                              [(r, s, i) for i, (r, s) in enumerate(zip(rows, styles))]))
     pairs, dropped = [], 0
