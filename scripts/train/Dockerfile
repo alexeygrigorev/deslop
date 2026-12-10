@@ -20,4 +20,8 @@ RUN pip install \
 RUN MAX_JOBS=8 TORCH_CUDA_ARCH_LIST="12.1" CAUSAL_CONV1D_FORCE_BUILD=TRUE \
     pip install --no-build-isolation causal-conv1d==1.7.0
 
+# NGC 25.11 ships Triton 3.5.0; fla warns that sm_121 needs Triton >= 3.7.1 (GDN kernels can hit
+# illegal memory accesses on older Triton). Training does not use torch.compile, so the newer Triton is safe here.
+RUN pip install triton==3.9.0
+
 WORKDIR /work

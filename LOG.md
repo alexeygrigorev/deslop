@@ -25,3 +25,8 @@
 - Alexey asked if generation runs on both boxes: the baselines do (Qwen on pgx2, Cadence on pgx1). Bulk draft generation will use both boxes with 64-128 concurrent requests.
 - Baseline Qwen finished all 240 generations at ~19:30; CPU scoring is slow because the voice subagent's scoring runs share pgx2 (load average ~46).
 - Alexey: move the scorer to the GPU. The detector revision ships `model.safetensors` (no modeling code), `onnx/model.onnx` fp32 and `onnx/model_fp16.onnx`. Started a subagent to build `scripts/gpu_score.py` and validate it against the exact CPU scorer (correlation, max diff, agreement at 0.2). Bulk filtering will use the GPU scorer; reported numbers come from the exact CPU scorer.
+- Voice corpus done (subagent). Alexey's own English text below 0.2: ~21k words.
+  - Substack at section level: 576 chunks, median 0.549; 23 chunks (4.6k words, 13 posts) below 0.2, 56 below 0.3 -> `data/voice/substack_chunks.jsonl` (drop `ai-native-development-specifications#0`, it has tweet JSON).
+  - Pre-LLM (before Dec 2022, sole-author only): Stack Exchange answers 34/35 below 0.2 (6.8k words), ML Zoomcamp 2021 READMEs 20 (4.2k), mlbookcamp.com articles 13 (3.3k), DTC blog 7 (1.4k), DE/MLOps zoomcamp 2022 3 (0.9k) -> `data/voice/prellm.jsonl`.
+  - Raw notes: Russian notes score high regardless (detector is English-only); English text notes are mostly pasted messages from others; 6 English voice transcripts score 0.006-0.024 (1.3k words, spoken register) -> `data/voice/notes.jsonl`.
+  - Decision: Alexey's low-slop text is the voice target and gets oversampled (slopify it, train to restore it); the human corpus gives the volume. Zoomcamp homeworks and 0.2-0.3 Substack chunks are style references only.
