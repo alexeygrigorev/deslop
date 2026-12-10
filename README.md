@@ -1,0 +1,29 @@
+# deslop
+
+Goal: a local model that takes a draft (often AI-written) and returns the same content as well-written text that scores low on the stylint slop detector. Usage target:
+
+```bash
+deslop draft.md > clean.md      # rewrite, score with stylint --slop, keep the best of N
+```
+
+Gate: `stylint --slop` below 0.18 for posts, emails and social copy, and below 0.35 for factual pages. No new plain-`stylint` violations, and no lost or invented facts.
+
+Inspiration: Cadence-9B by Abhishek Eswaran (https://newmeasure.ai/research/cadence-9b, model `abhisheke203/cadence-9b`, CC BY-NC, so we only use it as a baseline, never ship it).
+
+Files:
+
+- `PLAN.md`: the plan and the decisions behind it.
+- `LOG.md`: dated log of every step, command and result. Append, never rewrite.
+- `scripts/`: everything that runs (data build, training, eval, CLI).
+- `data/`, `runs/`, `models/`: local only, git-ignored. The real copies live on pgx2 in `~/deslop`.
+
+## Hardware
+
+- `pgx2` (ThinkStation PGX, GB10, 121 GB unified memory, aarch64): training box. Work dir `~/deslop`.
+- `pgx1`: same hardware. Used for baseline inference and data generation while pgx2 trains.
+- Connection details: bots-management `.agents/skills/pgx-boxes/SKILL.md`.
+- GLM 5.3 Flash normally runs across both boxes (`pgx-glm53-flash`). It is stopped for this project, with restart policy set to `no`. Bring it back with `docker start pgx-glm53-flash` on both boxes.
+
+## Slop scorer
+
+`stylint` from https://github.com/alexeygrigorev/stylint, installed with the `slop` extra in `~/deslop/stylint/.venv` on pgx2. The detector is `VoightKampffLabs/voi-slop-detect-380M@a109d591b8b62541f362d873765900380b2bd0ea` (pinned). The document score is the max over 510-token chunks. Short texts are noisy, so judge whole posts.

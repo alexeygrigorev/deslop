@@ -1,0 +1,6 @@
+data/
+runs/
+models/
+*.onnx
+__pycache__/
+.venv/
