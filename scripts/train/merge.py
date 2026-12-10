@@ -60,6 +60,7 @@ for shard in sorted(set(wmap.values())):
             tensors[key] = w.to(torch.bfloat16).cpu()
             done += 1
     save_file(tensors, os.path.join(args.out, shard), metadata=meta)
+    os.chmod(os.path.join(args.out, shard), 0o644)
     print(f"wrote {shard}", flush=True)
 assert done == len(pairs), f"merged {done} of {len(pairs)}"
 print(f"merged {done} weights into {args.out}")
