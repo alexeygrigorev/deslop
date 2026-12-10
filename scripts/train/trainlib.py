@@ -35,7 +35,8 @@ def load_tokenizer(path):
 def load_text_model(path, attn="sdpa"):
     """Load only the language model (no vision tower) in bf16 on the GPU."""
     model = AutoModelForCausalLM.from_pretrained(
-        path, dtype=torch.bfloat16, attn_implementation=attn, device_map={"": 0}
+        path, dtype=torch.bfloat16, attn_implementation=attn, device_map={"": 0},
+        use_kernels=False,  # use the locally installed fla / causal-conv1d, not Hub kernels (no aarch64 builds, offline)
     )
     model.config.use_cache = False
     return model
