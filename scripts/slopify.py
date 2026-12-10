@@ -10,7 +10,7 @@ import random
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from common import read_jsonl, slop_score, write_jsonl
+from common import read_jsonl, slop_score, take_words, write_jsonl
 
 STYLES = [
     "Rewrite this as a polished LinkedIn post. Make it engaging and professional.",
@@ -62,6 +62,7 @@ def main():
     ap.add_argument("--min-draft-slop", type=float, default=0.5)
     ap.add_argument("--no-score", action="store_true",
                     help="skip CPU scoring; score later with gpu_score.py --field draft")
+    ap.add_argument("--style-examples", help="jsonl of real AI drafts to imitate (few-shot), field text")
     args = ap.parse_args()
 
     rows = read_jsonl(args.inputs)
@@ -69,7 +70,18 @@ def main():
     rng.shuffle(rows)
     if args.limit:
         rows = rows[: args.limit]
-    styles = [rng.choice(STYLES) for _ in rows]
+    if args.style_examples:
+        # imitate real frontier drafts (e.g. Claude-written writing-assistant articles), two per request
+        examples = [take_words(e["text"], 300) for e in read_jsonl(args.style_examples)]
+        styles = []
+        for _ in rows:
+            a, b = rng.sample(examples, 2)
+            styles.append("Here are two texts written by an AI assistant:\n\n<example>\n" + a
+                          + "\n</example>\n\n<example>\n" + b + "\n</example>\n\n"
+                          "Rewrite the text below in exactly the same style: the same kind of structure, "
+                          "headings, phrasing and rhythm as the examples.")
+    else:
+        styles = [rng.choice(STYLES) for _ in rows]
     with ThreadPoolExecutor(args.workers) as ex:
         drafts = list(ex.map(lambda a: call(args.url, args.model, a[0]["text"], a[1], a[2]),
                              [(r, s, i) for i, (r, s) in enumerate(zip(rows, styles))]))
