@@ -25,7 +25,7 @@
 
 Usage (pgx1, image deslop-fixable = deslop-slopgpu + spaCy, with --network=host):
   python fixable.py IN.jsonl OUT.jsonl --url http://localhost:8004/v1 --model deslop-dpo-r1 \
-      [--field text] [--limit N] [--ids a,b] [--gold ../data_gold/alexey_marks.jsonl] [--prompt humanizer]
+      [--field text] [--limit N] [--ids a,b] [--gold ../data_gold/alexey_marks.jsonl]
 """
 from __future__ import annotations
 
@@ -62,40 +62,6 @@ SYSTEM = """You fix AI-sounding phrasing in one sentence of a text by Alexey Gri
 The user gives a passage and one sentence from it with a span marked as [[...]]. Rewrite the marked span the way Alexey would say it to a colleague: short common words, contractions, concrete verbs, a little informal. Never make it more formal or more abstract. Avoid hype, marketing words, em dashes, dramatic setups and polished storytelling.
 The marked span must read differently. Keep the rest of the sentence as it is; change a word outside the span only when the sentence needs it to stay grammatical. Keep every fact, name and number and who does what. Do not add facts.
 Return the whole rewritten sentence: one complete, grammatical sentence with the same meaning, ending with the same punctuation as the original. No brackets, quotes or explanations."""
-
-# --prompt humanizer: the same task and output contract, plus the pattern list and rewrite rules of
-# blader/humanizer SKILL.md v4.0.0 (commit a32f244), condensed to what applies to one span.
-# humanizer is MIT licensed: Copyright (c) 2025 Siqi Chen. Permission is hereby granted, free of charge,
-# to any person obtaining a copy of this software and associated documentation files (the "Software"),
-# to deal in the Software without restriction, including without limitation the rights to use, copy,
-# modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
-# persons to whom the Software is furnished to do so, subject to the following conditions: The above
-# copyright notice and this permission notice shall be included in all copies or substantial portions
-# of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-HUMANIZER_RULES = """
-A language model makes the choice that fits the widest range of readers; a person chooses for one reader and one subject. Fix the span if it shows one of these patterns (strongest first). State the point directly instead of patching words.
-1. Not X but Y: "not just/only/merely X, but Y", "it's not X, it's Y", "X rather than Y", a clipped negative tail (", no guessing"). The negative half names something no one claimed. State the positive point; keep a contrast only when both halves carry information.
-2. One-line closers and dramatic fragments: "That is the real win.", "That distinction matters.", "Let that sink in.", a sentence that names what an example just showed, a row of fragments ("No aesthetic prior. No nostalgia."), a closing "Overall"/"Ultimately" verdict. Cut it if it repeats; merge fragments into one specific claim.
-3. Sayings that sound deep: the real question is, at its core, what really matters, fundamentally, the heart of the matter, X is the Y of Z, X becomes a trap, the language/currency/architecture of. Replace with the specific claim.
-4. Staged run-up: let's dive in, here's what you need to know, heads up, Honestly?, Look, Here's the thing, Let's be honest, Real talk; "the hard part is", "the part that matters". Remove the run-up and name the thing.
-5. Arguing with no one: This isn't about, I'm not saying, To be clear, Don't get me wrong, A tempting approach would be, You might think... but. Remove the defense; keep a real claim.
-6. Forced triads: three items to sound complete. Keep only distinct ideas.
-7. Repeated sentence openings with the same subject: merge or begin with the action.
-8. Dashes: no em or en dashes; use a period, comma, colon or parentheses.
-9. Stacked qualifiers: could potentially, might arguably, it's also possible. Keep one qualifier only if the meaning needs it.
-10. Hyphenated pair after the noun ("the process is well-documented"): drop the hyphen.
-11. Passive voice or missing subject: name who acts.
-12. AI words: additionally, align with, bolstered, crucial, deep dive, delve, enduring, enhance, garner, gate (figurative), highlight (verb), interplay, intricate, key (adjective), landscape, meticulous, pivotal, quietly, robust (figurative), showcase, tapestry, testament, underscore, valuable, vibrant.
-13. Inflated significance: a pivotal moment, plays a key role, reflects a broader, lasting legacy, setting the stage for, evolving landscape, the future looks bright, a step in the right direction. Keep the fact, drop the significance.
-14. Vague connection: associated with, in connection with, linked to, tied to. Name the relationship if the passage says it.
-15. Shallow -ing phrases bolted on: highlighting, underscoring, ensuring, reflecting, symbolizing, contributing to, fostering, showcasing.
-16. Sales language: rich, profound, commitment to, nestled, in the heart of, groundbreaking, renowned, diverse array, breathtaking, stunning.
-17. Borrowed authority: experts argue, observers have cited, industry reports.
-18. Avoiding is/are/has: serves as, stands as, functions as, represents, boasts, features, offers. Use is, are, has.
-22. Chatbot residue: I hope this helps, Great question, Certainly, let me know, here is a. Remove the wrapper, keep the content.
-25. Writing about the text instead of its subject: what it replaced, how it was compiled, "the table below compares".
-Keep what carries the writer's voice: specific odd details, mixed feelings, asides, slang, first-person choices. Leave informal text, quotes, titles and names alone. Every fact, name, number, date and claim stays."""
-SYSTEMS = {"default": SYSTEM, "humanizer": SYSTEM + "\n" + HUMANIZER_RULES}
 
 
 # ---------------------------------------------------------------- units
@@ -385,10 +351,19 @@ def clean_fix(u, raw, text, sents):
             r = r[1:-1].strip()
     r = tidy(r.replace(" — ", ", ").replace("—", ", ").replace(" – ", ", "))
     sent = sentence_of(text, u)
+    for b in "[]":  # single-bracket span markers
+        if b not in sent:
+            r = r.replace(b, "")
+    r = r.strip()
     if not r or words_of(r) == words_of(sent):
         return None, "unchanged"
+    # keep the original's shape: case of the first letter, and no added full stop (list items, subjects)
     if sent[0].isupper() and r[0].islower():
         r = r[0].upper() + r[1:]
+    if sent[0].islower() and r[0].isupper() and len(r) > 1 and r[1].islower() and r.split()[0] not in ("I", "I'm", "I've", "I'll", "I'd"):
+        r = r[0].lower() + r[1:]
+    if sent.rstrip()[-1] not in TERMINAL and r[-1] in TERMINAL and not r.endswith("..."):
+        r = r[:-1].rstrip()
     s0, e0 = u["sent_span"]
     ctx_s, ctx_e = context(text, sents, u)
     outside = ngrams(words_of(text[ctx_s:s0])) | ngrams(words_of(text[e0:ctx_e]))
@@ -862,15 +837,11 @@ def main():
     ap.add_argument("--gold", default="")
     ap.add_argument("--no-recheck", action="store_true")
     ap.add_argument("--no-compile", action="store_true")
-    ap.add_argument("--prompt", choices=sorted(SYSTEMS), default="default",
-                    help="rewrite prompt: default, or humanizer (adds blader/humanizer's patterns and rules)")
     ap.add_argument("--lm-tol", type=float, default=LM_TOL,
                     help="max drop in mean per-token log-likelihood (nats) of an edited sentence vs the original")
     ap.add_argument("--no-lm-gate", action="store_true")
     ap.add_argument("--no-meaning-gate", action="store_true")
     args = ap.parse_args()
-    global SYSTEM
-    SYSTEM = SYSTEMS[args.prompt]
 
     from gpu_score import GpuScorer
     rows = [r for r in read_jsonl(args.inp) if (r.get(args.field) or "").strip()]

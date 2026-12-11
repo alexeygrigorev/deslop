@@ -11,7 +11,7 @@ Flow today: agents (Orin, Mira) write posts into DataOps promotion units (`alexe
 Unslop's place: a check inside that flow, before approval.
 - `unslop` service on pgx2 (LAN and tailnet only) with a small CLI for the agents: `unslop check FILE` returns flagged phrases with checked fixes; `unslop fix FILE` applies only fixes that pass all gates (meaning and facts kept, fluent, no markdown, not cosmetic) and leaves good text alone.
 - The posting skills (social-content-studio, datatalks-event-promotion) call it before a unit is approved, in place of the bare slop score.
-- Prevention: the tells catalog (`catalog/tells.yaml`, incl. humanizer's patterns) goes into the writing prompts.
+- Prevention: the tells catalog (`catalog/tells.yaml`, incl. ideas from humanizer in our own words) goes into the writing prompts.
 - Source material: drafting from Alexey's own words (voice notes, transcripts) gives the most natural posts; his English voice transcripts score 0.006-0.024. Light edits beat rewrites in the blind test.
 
 ## 2. Substack content
@@ -41,7 +41,7 @@ The slop score below 0.2 is a proxy, not the goal. It can be lowered by flat, tr
 
 "If our solution at the end is a combination of multiple things it's fine as long as it solves my problem." Aim for the cheapest combination that gets posts approved without rewriting:
 1. Source: draft from Alexey's own words (notes, voice transcripts).
-2. Prevention: writing prompts carry the catalog rules and humanizer's patterns (MIT).
+2. Prevention: writing prompts carry the catalog rules (incl. ideas from humanizer, in our own words).
 3. Check: stylint rules + highlighter flag what slipped through; fixes only where they pass the meaning and fluency gates.
 4. Review: Alexey approves or marks; marks feed the rules and the checker.
 A custom model is used only where it beats Claude + humanizer on a blind test or Alexey's marks.
