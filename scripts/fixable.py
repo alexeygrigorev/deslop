@@ -45,7 +45,9 @@ DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Au
 PRICE_RE = re.compile(r"[$€£]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:USD|EUR|GBP)\b")
 LABEL_RE = re.compile(r"^\W*[A-Z][\w ]{0,24}\**:\s")
 CLAUSE_PUNCT = {",", ";", ":", "—", "–", "-", "(", ")"}
-LEAD_DROP = {"PUNCT", "SPACE", "CCONJ", "SCONJ", "DET", "ADP", "SYM", "X"}
+LEAD_DROP = {"PUNCT", "SPACE", "CCONJ", "SCONJ", "ADP", "SYM", "X"}
+SENT_LEAD_DROP = {"PUNCT", "SPACE", "SYM", "X"}
+WH_TAGS = {"WRB", "WP", "WDT", "WP$"}
 TRAIL_DROP = {"PUNCT", "SPACE", "CCONJ", "SCONJ", "DET", "ADP", "PART", "SYM", "X"}
 CLAUSE_DEPS = {"advcl", "relcl", "ccomp", "acl", "xcomp", "conj", "csubj", "pcomp", "parataxis"}
 DELETABLE_DEPS = {"advcl", "relcl", "acl", "advmod", "npadvmod", "appos", "prep", "parataxis"}
@@ -80,7 +82,9 @@ def eligible_lines(text: str):
 
 def trim(toks, keep_terminal=False):
     i, j = 0, len(toks)
-    while i < j and (toks[i].pos_ in LEAD_DROP or toks[i].is_space or toks[i].text in "*#>-_`"):
+    lead = SENT_LEAD_DROP if keep_terminal else LEAD_DROP
+    while i < j and ((toks[i].pos_ in lead and toks[i].tag_ not in WH_TAGS) or toks[i].is_space
+                     or toks[i].text in "*#>-_`" or (not keep_terminal and toks[i].text.startswith("'"))):
         i += 1
     if keep_terminal:
         k = j
@@ -103,6 +107,16 @@ def nwords(toks) -> int:
     return sum(1 for t in toks if t.is_alpha or t.like_num)
 
 
+def no_trailing_prep(head, sub):
+    """The span without the head's last right-side prepositional/adverbial complement, if it ends the span."""
+    rights = [c for c in head.rights if c.dep_ in ("prep", "advmod", "npadvmod", "dative")]
+    if not rights or rights[-1].right_edge.i != sub[-1].i:
+        return None
+    cut = rights[-1].left_edge.i
+    tt, _ = trim([x for x in sub if x.i < cut])
+    return tt or None
+
+
 class Units:
     def __init__(self):
         import spacy
@@ -122,6 +136,8 @@ class Units:
             if term is not None:
                 e = off + term.idx + len(term.text)
             if any(a < e and s < b for a, b in urls) or "\n" in text[s:e]:
+                return
+            if gran != "sentence" and re.search(r"[:;]\s|\s[—–-]\s|[.!?]\s", text[s:e]):
                 return
             key = (s, e)
             if key in units and GRAN.index(units[key]["granularity"]) <= GRAN.index(gran):
@@ -189,6 +205,9 @@ class Units:
                                     ds = doc[sub[0].i - 1].idx
                                 dels = (ds, sub[-1].idx + len(sub[-1].text))
                             add(tt, "clause", off, sid, dels=dels, min_words=3)
+                            short = no_trailing_prep(t, sub)
+                            if short:
+                                add(short, "clause", off, sid, min_words=3)
                     # verb phrases: verb + right-side complements (with and without left modifiers)
                     if t.pos_ in ("VERB", "AUX") and t.dep_ not in ("aux", "auxpass"):
                         right = [c for c in t.rights if c.dep_ not in ("punct", "cc", "conj", "advcl", "parataxis", "mark")]
@@ -199,6 +218,9 @@ class Units:
                             tt, _ = trim(sub)
                             if tt and len(tt) < len(body) and nwords(tt) <= 16:
                                 add(tt, "phrase", off, sid, min_words=2)
+                                short = no_trailing_prep(t, sub)
+                                if short:
+                                    add(short, "phrase", off, sid, min_words=2)
                     # noun phrases with their modifiers (subtree), and modifier phrases that can be dropped
                     if t.pos_ in ("NOUN", "PROPN", "PRON") and t.dep_ in ("nsubj", "nsubjpass", "dobj", "pobj", "attr", "appos"):
                         sub = [x for x in doc[t.left_edge.i: t.right_edge.i + 1] if sent.start <= x.i < sent.end]
@@ -240,18 +262,34 @@ def call_llm(url, model, user, n, temperature=1.0):
     return []
 
 
-def prompt_for(text, sents, u):
+def context(text, sents, u):
     sid = u["sent"]
     s0, e0 = sents[sid]
     ctx_s = sents[sid - 1][0] if sid > 0 and "\n\n" not in text[sents[sid - 1][1]:s0] else s0
     ctx_e = sents[sid + 1][1] if sid + 1 < len(sents) and "\n\n" not in text[e0:sents[sid + 1][0]] else e0
+    return ctx_s, ctx_e
+
+
+def words_of(s):
+    return re.findall(r"[a-z0-9']+", s.lower())
+
+
+def ngrams(ws, n=3):
+    return {tuple(ws[i:i + n]) for i in range(len(ws) - n + 1)}
+
+
+def prompt_for(text, sents, u):
+    ctx_s, ctx_e = context(text, sents, u)
     passage = text[ctx_s:u["start"]] + "[[" + u["text"] + "]]" + text[u["end"]:ctx_e]
     return f"Passage:\n{passage}\n\nSpan to rewrite: {u['text']}"
 
 
-def clean_fix(u, raw, text):
-    r = raw.strip().split("\n")[0].strip()
-    r = r.replace("[[", "").replace("]]", "").strip()
+def clean_fix(u, raw, text, sents):
+    """The replacement for the unit, or None when the output is not a drop-in replacement
+    (echoes the passage, copies the surrounding context, or changes the length too much)."""
+    r = raw.strip()
+    if "[[" in r or "\n" in r or r.lower().startswith(("passage", "span to", "here is", "here's")):
+        return None
     for q in ('"', "'", "“", "”", "*"):
         if len(r) > 1 and r.startswith(q) and r.endswith(q if q != "“" else "”"):
             r = r[1:-1].strip()
@@ -261,11 +299,18 @@ def clean_fix(u, raw, text):
     orig = u["text"]
     if orig[-1] not in ".!?" and r[-1] in ".!?" and not r.endswith("..."):
         r = r[:-1].rstrip()
-    if orig[0].islower() and r[0].isupper() and len(r) > 1 and r[1].islower() and r.split()[0] not in ("I", "I'm", "I've"):
+    if not r:
+        return None
+    if orig[0].islower() and r[0].isupper() and len(r) > 1 and r[1].islower() and r.split()[0] not in ("I", "I'm", "I've", "I'll"):
         r = r[0].lower() + r[1:]
     if orig[0].isupper() and r[0].islower():
         r = r[0].upper() + r[1:]
-    if len(r.split()) > 2 * len(orig.split()) + 5 or not r:
+    ctx_s, ctx_e = context(text, sents, u)
+    outside = ngrams(words_of(text[ctx_s:u["start"]])) | ngrams(words_of(text[u["end"]:ctx_e]))
+    if (ngrams(words_of(r)) & outside) - ngrams(words_of(orig)):
+        return None
+    nw, no = len(words_of(r)), len(words_of(orig))
+    if nw < max(1, 0.4 * no) or nw > 2 * no + 3:
         return None
     return r
 
@@ -353,7 +398,7 @@ def process_group(rows, args, unitizer, scorer, pool):
     for (d, u), raws in zip(work, outs):
         fixes = []
         for raw in raws:
-            f = clean_fix(u, raw, texts[d])
+            f = clean_fix(u, raw, texts[d], parsed[d][0])
             if f and f not in fixes and fact_keep(u["text"], f) >= 0.8:
                 fixes.append(f)
         if u["del"] and fact_keep(u["text"], "") >= 0.8:
@@ -407,7 +452,7 @@ def pub(u):
     return {"start": u["start"], "end": u["end"], "text": u["text"], "granularity": u["granularity"],
             "gain": round(u.get("gain", 0.0), 4), "fix": u.get("fix"), "deletable": u["del"] is not None,
             "sent_drop": u.get("sent_drop"), "selected": u.get("selected", False),
-            "applied": u.get("applied", False), "del": u["del"]}
+            "applied": u.get("applied", False), "del": u["del"], "sent": u["sent"]}
 
 
 def recheck(results, args, scorer, pool):
@@ -428,7 +473,7 @@ def recheck(results, args, scorer, pool):
     for (res, h), raws in zip(rw, outs):
         h["gain_resample"] = None
         for raw in raws:
-            f = clean_fix(h, raw, res["text"])
+            f = clean_fix(h, raw, res["text"], res["_sents"])
             if f and fact_keep(h["text"], f) >= 0.8:
                 jobs.append(apply(res["text"], [edit_of(h, f)]))
                 own2.append((res, h))
