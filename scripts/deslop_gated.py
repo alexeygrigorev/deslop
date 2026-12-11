@@ -34,7 +34,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import read_jsonl, write_jsonl
+from common import read_jsonl, same_fact_present, write_jsonl
 from restore import facts, mask_urls, unmask
 from rewrite import SYSTEM
 
@@ -168,8 +168,9 @@ def md_normalize(orig, cand):
 def fact_diff(ref, cand):
     """restore.py logic: facts of ref missing in cand, facts in cand that ref does not have."""
     fr, fc = facts(ref), facts(cand)
-    missing = sorted(f for f in fr if f not in cand)
-    invented = sorted(f for f in fc - fr if not any(f in x for x in fr) and f not in ref)
+    # same_fact_present: case and number words ("two" = "2") are the same fact, not a new one
+    missing = sorted(f for f in fr if not same_fact_present(f, cand))
+    invented = sorted(f for f in fc - fr if not any(f.lower() in x.lower() for x in fr) and not same_fact_present(f, ref))
     return missing, invented
 
 
@@ -261,6 +262,15 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 
+def quoted(q, nc):
+    """The quote is in the candidate, allowing small copy slips (80% of it as one exact run)."""
+    if q in nc:
+        return True
+    import difflib
+    m = difflib.SequenceMatcher(None, q, nc, autojunk=False).find_longest_match(0, len(q), 0, len(nc))
+    return m.size >= 0.8 * len(q)
+
+
 def ideas_of(judge, text):
     v = judge.ask(IDEAS.format(text=text))
     return [str(x) for x in (v or {}).get("ideas", []) if str(x).strip()]
@@ -285,7 +295,7 @@ def coverage(judge, ideas, cand):
     for i, idea in enumerate(ideas, 1):
         c = by.get(i)
         q = norm(str((c or {}).get("quote", "")))
-        if not c or not c.get("present") or not q or q not in nc:
+        if not c or not c.get("present") or not q or not quoted(q, nc):
             missing.append(idea)
     return missing
 
@@ -326,12 +336,14 @@ def pairwise(judge, ref, cand, rng):
     rf = "\n\n".join(f"REFERENCE {i}:\n{t}" for i, t in enumerate(refs(), 1))
     orders = [(ref, cand, "B"), (cand, ref, "A")]
     rng.shuffle(orders)
-    votes = []
-    for a, b, cand_pos in orders:
+    def one(o):
+        a, b, cand_pos = o
         v = judge.ask(PAIR.format(refs=rf, a=a, b=b), max_tokens=300) or {}
         w = str(v.get("better", "tie")).strip().upper()
-        votes.append({"cand_as": cand_pos, "better": w, "reason": str(v.get("reason", ""))[:300],
-                      "vote": 0 if w not in ("A", "B") else (1 if w == cand_pos else -1)})
+        return {"cand_as": cand_pos, "better": w, "reason": str(v.get("reason", ""))[:300],
+                "vote": 0 if w not in ("A", "B") else (1 if w == cand_pos else -1)}
+    with ThreadPoolExecutor(2) as ex:
+        votes = list(ex.map(one, orders))
     return sum(x["vote"] for x in votes), votes
 
 
@@ -362,17 +374,33 @@ EXTRA_TELLS = [  # Alexey's marks on the before/after page, 2026-12-11 (data_gol
 ]
 
 
+_TELLS = None
+
+
 def load_tells():
+    """Pre-clean tells from catalog/tells.yaml (loaded once; a broken catalog falls back to Alexey's marks)."""
+    global _TELLS
+    if _TELLS is not None:
+        return _TELLS
     import yaml
-    cat = yaml.safe_load((ROOT / "catalog" / "tells.yaml").read_text(encoding="utf-8"))
+    try:
+        cat = yaml.safe_load((ROOT / "catalog" / "tells.yaml").read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"catalog unreadable ({e.__class__.__name__}); pre-clean uses Alexey's marks only", flush=True)
+        _TELLS = [("platform-format-framing", "Naming the event format or platform (\"a free 60 minute Lightning "
+                   "Lesson on Maven\"). Readers care about what they get; the format belongs in one logistics line at most.")] + EXTRA_TELLS
+        return _TELLS
     by = {t["id"]: t for t in cat["tells"]}
     out = []
     for i in PRECLEAN_TELLS:
+        if i not in by:
+            continue
         t = by[i]
         bad = t.get("bad") or []
         ex = "; ".join(f'"{b}"' for b in (bad if isinstance(bad, list) else [bad])[:2])
         out.append((i, f"{t['description']}" + (f" Examples: {ex}" if ex else "")))
-    return out + EXTRA_TELLS
+    _TELLS = out + EXTRA_TELLS
+    return _TELLS
 
 
 PRECLEAN = """You prepare a LinkedIn post by Alexey Grigorev for editing. Find only these problems in it:
@@ -385,7 +413,8 @@ Rules:
 - Keep the date, the time and the link exactly once, in plain words. If the date and time are given twice
   (in a sentence and again in "Date:"/"Time:" lines), keep the sentence version and drop the repeated lines.
 - If removing a phrase breaks a sentence, give the minimally repaired sentence as "new".
-- Do not add anything new. No markdown.
+- Do not add anything new: no new lines, links or labels. No markdown.
+- Each edit covers one sentence or one line. Several small edits are better than one big one.
 
 POST:
 {text}
@@ -402,15 +431,65 @@ def tidy(t):
     return t.strip()
 
 
+def adds_facts(old, new):
+    """A pre-clean edit may only remove or rephrase: no link, name or number the old span lacks."""
+    return bool(fact_diff(old, new)[1]) or bool(set(re.findall(r"https?://\S+", new)) - set(re.findall(r"https?://\S+", old)))
+
+
+NL = chr(10)
+
+
+def split_edit(old, new):
+    """A multi-line edit as line edits, so one bad line (an added link) does not sink the rest."""
+    import difflib
+    a, b = old.split(NL), new.split(NL)
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if op in ("delete", "replace"):
+            olds, news = a[i1:i2], b[j1:j2]
+            if op == "replace" and len(olds) == len(news):
+                out += [(o, n) for o, n in zip(olds, news)]
+            elif op == "replace":
+                out.append((NL.join(olds), NL.join(news)))
+            else:
+                out += [(o, "") for o in olds]
+        # pure insertions are dropped: pre-clean never adds lines
+    return [(o, n) for o, n in out if o.strip()]
+
+
+def dedupe_labels(text):
+    """Drop 'Date:/Time:/When:' lines whose value is already stated elsewhere in the post (logistics once)."""
+    applied = []
+    for m in list(re.finditer(r"^(?:Format|Platform)\s*:.*$", text, re.M)):  # platform-format-framing
+        text = text.replace(m.group(0), "", 1)
+        applied.append({"old": m.group(0), "new": "", "tell": "platform-format-framing (format line)"})
+    for m in list(re.finditer(r"^(?:Date|Time|When|Day)\s*:\s*(.+)$", text, re.M)):
+        val = m.group(1).strip().rstrip(".")
+        rest = text[:m.start()] + text[m.end():]
+        if len(val) > 4 and val.lower() in rest.lower():
+            text = text.replace(m.group(0), "", 1)
+            applied.append({"old": m.group(0), "new": "", "tell": "logistics-filler (repeated)"})
+    return text, applied
+
+
 def apply_edits(text, edits):
     applied = []
+    pairs = []
     for e in edits or []:
         old, new = str(e.get("old", "")), str(e.get("new", ""))
-        if not old.strip() or old == new or text.count(old) != 1:
+        if NL in old.strip():
+            pairs += [(o, n, e.get("tell", "")) for o, n in split_edit(old, new)]
+        else:
+            pairs.append((old, new, e.get("tell", "")))
+    for old, new, tell in pairs:
+        if not old.strip() or old == new or text.count(old) != 1 or adds_facts(old, new):
             continue
         text = text.replace(old, new)
-        applied.append({"old": old, "new": new, "tell": e.get("tell", "")})
-    return tidy(text), applied
+        applied.append({"old": old, "new": new, "tell": tell})
+    text, more = dedupe_labels(text)
+    return tidy(text), applied + more
 
 
 def preclean(text, judge, scorer, rng, n=3):
@@ -446,6 +525,42 @@ def preclean(text, judge, scorer, rng, n=3):
 
 SENT_RE = re.compile(r"[^.!?\n]+(?:[.!?]+|$)")
 
+# Sentence-level tells Alexey marked that the model must fix (FEEDBACK.md, data_gold/alexey_marks.jsonl).
+# Sentences with them are tried first, and a candidate must remove the pattern.
+KNOWN_TELLS = [
+    ("what-x-and-what-y", re.compile(r"\bwhat \w+(?: \w+)? and what \w+", re.I)),
+    ("turned-x-into-y", re.compile(r"\bhow I turned\b|\bI(?:'ll|’ll| will) show (?:you )?how I\b", re.I)),
+    ("contrast-pair-one-that", re.compile(r"(?:^|[.!?]\s+)One that \w+")),
+    ("planted-anecdote", re.compile(r"\b(?:My|His|Her|Our|Their) [\w ]{0,25}\bonce\b")),
+    ("your-own-x-should", re.compile(r"\byour own \w+ should\b", re.I)),
+    ("slow-and-expensive", re.compile(r"\bslow and expensive\b", re.I)),
+]
+
+
+def known_tells(sent):
+    return [i for i, r in KNOWN_TELLS if r.search(sent)]
+
+
+SENT_JUDGE = """An editor changed one sentence of a post. Check the new sentence in context.
+
+POST (old sentence marked with [[ ]]):
+{post}
+
+OLD SENTENCE: {old}
+NEW SENTENCE: {new}
+
+Reject the new sentence if any of these is true: it is not correct, natural English (dangling "it",
+clumsy or non-native phrasing); punctuation got worse (a missing comma that makes a run-on); it says
+less or something different from the old one; it is vaguer or clumsier than the old one; it adds
+a template phrase or filler.
+Answer JSON: {{"problem": "short description or empty", "ok": true | false}}"""
+
+
+def sentence_ok(judge, doc, s, e, new):
+    v = judge.ask(SENT_JUDGE.format(post=doc[:s] + "[[" + doc[s:e] + "]]" + doc[e:], old=doc[s:e], new=new),
+                  max_tokens=200) or {}
+    return bool(v.get("ok")), str(v.get("problem", ""))[:200]
+
 LOCAL = """Here is a post. Rewrite only the sentence marked with [[ ]] so it reads like a person wrote it, in the
 author's voice. Keep its meaning, facts and links. Plain text, no markdown. Return only the new sentence.
 
@@ -475,7 +590,9 @@ def clean_sentence(c, sent):
 
 def try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, kind):
     """Gate candidates for doc[s:e]; return (new_doc, new_score, record) or (None, None, record)."""
-    rec = {"kind": kind, "original": doc[s:e], "candidates": []}
+    tells = known_tells(doc[s:e])
+    rec = {"kind": kind, "original": doc[s:e], "known_tells": tells, "candidates": []}
+    min_gain = 0.0 if tells else MIN_GAIN  # a marked tell is worth fixing for any score drop
     docs = []
     for c in cands:
         if not c or c == doc[s:e]:
@@ -493,8 +610,12 @@ def try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, kind)
     for (c, d), sc in ranked:
         cr = {"text": c, "score": round(sc, 3)}
         rec["candidates"].append(cr)
-        if base - sc < MIN_GAIN:
+        if base - sc < min_gain or sc >= base:
             cr["rejected"] = "score"
+            continue
+        left = [t for t in tells if dict(KNOWN_TELLS)[t].search(c)]
+        if left:
+            cr["rejected"] = {"tell kept": left}
             continue
         cheap = cheap_gates(ref, d)
         if cheap:
@@ -504,6 +625,11 @@ def try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, kind)
             cr["rejected"] = "not judged (limit)"
             continue
         llm_used += 1
+        if kind == "sentence":
+            ok, problem = sentence_ok(judge, doc, s, e, c)
+            if not ok:
+                cr["rejected"] = {"sentence_judge": problem}
+                continue
         miss = coverage(judge, ideas, d)
         if miss:
             cr["rejected"] = {"coverage_missing": miss}
@@ -527,10 +653,11 @@ def local_edits(doc, args, judge, scorer, ideas, rng):
     steps, tried = [], set()
     for _ in range(args.max_tries):
         spans = [sp for sp in sentences(doc) if doc[sp[0]:sp[1]] not in tried]
-        if not spans or base < 0.2:
+        if not spans or (base < 0.2 and not any(known_tells(doc[a:b]) for a, b in spans)):
             break
         drops = scorer.score([doc[:s] + doc[e:] for s, e in spans])
-        (s, e), drop = min(zip(spans, drops), key=lambda x: x[1])
+        # marked tells first, then the sentence whose deletion lowers the score most
+        (s, e), drop = min(zip(spans, drops), key=lambda x: (not known_tells(doc[x[0][0]:x[0][1]]), x[1]))
         sent = doc[s:e]
         tried.add(sent)
         masked, urls = mask_urls(doc[:s] + "[[" + sent + "]]" + doc[e:])
@@ -590,64 +717,86 @@ def paragraph_edits(doc, args, judge, scorer, ideas, rng):
 # ---------------------------------------------------------------------------
 
 
+class LockedScorer:
+    """GpuScorer shared by post threads."""
+
+    def __init__(self):
+        import threading
+        from gpu_score import GpuScorer
+        self.s, self.lock = GpuScorer(), threading.Lock()
+
+    def score(self, texts):
+        with self.lock:
+            return self.s.score(texts)
+
+
 def run(args):
-    from gpu_score import GpuScorer
-    scorer = GpuScorer()
+    import threading
+    scorer = LockedScorer()
     judge = Judge(args.judge_url, args.judge_model)
-    rng = random.Random(args.seed)
+    rows = read_jsonl(args.inp)
+    order = {r["id"]: i for i, r in enumerate(rows)}
     done = {r["id"]: r for r in read_jsonl(args.out)} if Path(args.out).exists() and args.resume else {}
-    out = list(done.values())
-    for r in read_jsonl(args.inp):
-        if r["id"] in done:
-            continue
-        orig, title = r["text"], r.get("title", "")
-        print(f"== {title[:70]}", flush=True)
-        o = scorer.score([orig])[0]
-        why = skip_reason(orig, judge)
-        if why:
-            out.append({"id": r["id"], "title": title, "skipped": why, "orig_score": round(o, 3), "original": orig})
-            write_jsonl(args.out, out)
-            print(f"   skipped: {why}", flush=True)
-            continue
-        pre, ideas0, pre_tried, pre_best = preclean(orig, judge, scorer, rng)
-        p = scorer.score([pre])[0]
-        ideas = ideas_of(judge, pre) if pre != orig else ideas0
-        print(f"   pre-clean {o:.2f} -> {p:.2f} ({len(pre_best['edits']) if pre_best else 0} edits)", flush=True)
-        final, f, steps = local_edits(pre, args, judge, scorer, ideas, rng)
-        mode = "sentence"
-        if final == pre:
-            final, f, steps2 = paragraph_edits(pre, args, judge, scorer, ideas, rng)
-            steps += steps2
-            mode = "paragraph" if final != pre else "none"
-        final_check = None
-        if final != pre:  # the whole final text against the pre-cleaned post
-            ok, final_check = full_gates(judge, pre, ideas, final, rng)
-            final_check["ok"] = ok
-            if not ok:
-                final, f, mode = pre, p, "reverted"
-        row = {"id": r["id"], "title": title, "orig_score": round(o, 3), "preclean_score": round(p, 3),
-               "final_score": round(f, 3), "mode": mode,
-               "edits_accepted": sum(s.get("result") == "accepted" for s in steps), "edits_tried": len(steps),
-               "ideas": ideas, "preclean_edits": pre_best["edits"] if pre_best else [],
-               "preclean_tried": pre_tried, "steps": steps, "final_check": final_check,
-               "original": orig, "preclean": pre, "final": final}
-        out.append(row)
-        write_jsonl(args.out, out)  # save after each post
-        print(f"   {o:.2f} -> pre {p:.2f} -> final {f:.2f} ({row['edits_accepted']}/{row['edits_tried']} edits, {mode})",
-              flush=True)
+    out, lock = list(done.values()), threading.Lock()
+
+    def save(row):  # save after each post, in input order
+        with lock:
+            out.append(row)
+            write_jsonl(args.out, sorted(out, key=lambda x: order.get(x["id"], 0)))
+
+    todo = [r for r in rows if r["id"] not in done]
+    with ThreadPoolExecutor(args.workers) as ex:
+        list(ex.map(lambda r: save(one_post(r, args, judge, scorer, random.Random(args.seed + order[r["id"]]))), todo))
+
+
+def one_post(r, args, judge, scorer, rng):
+    orig, title = r["text"], r.get("title", "")
+    print(f"== {title[:70]}", flush=True)
+    o = scorer.score([orig])[0]
+    why = skip_reason(orig, judge)
+    if why:
+        print(f"   skipped: {why}", flush=True)
+        return {"id": r["id"], "title": title, "skipped": why, "orig_score": round(o, 3), "original": orig}
+    pre, ideas0, pre_tried, pre_best = preclean(orig, judge, scorer, rng)
+    p = scorer.score([pre])[0]
+    ideas = ideas_of(judge, pre) if pre != orig else ideas0
+    print(f"   pre-clean {o:.2f} -> {p:.2f} ({len(pre_best['edits']) if pre_best else 0} edits)", flush=True)
+    final, f, steps = local_edits(pre, args, judge, scorer, ideas, rng)
+    mode = "sentence"
+    if final == pre:
+        final, f, steps2 = paragraph_edits(pre, args, judge, scorer, ideas, rng)
+        steps += steps2
+        mode = "paragraph" if final != pre else "none"
+    final_check = None
+    if final != pre:  # the whole final text against the pre-cleaned post
+        ok, final_check = full_gates(judge, pre, ideas, final, rng)
+        final_check["ok"] = ok
+        if not ok:
+            final, f, mode = pre, p, "reverted"
+    row = {"id": r["id"], "title": title, "orig_score": round(o, 3), "preclean_score": round(p, 3),
+           "final_score": round(f, 3), "mode": mode,
+           "edits_accepted": 0 if mode == "reverted" else sum(s.get("result") == "accepted" for s in steps), "edits_tried": len(steps),
+           "ideas": ideas, "preclean_edits": pre_best["edits"] if pre_best else [],
+           "preclean_tried": pre_tried, "steps": steps, "final_check": final_check,
+           "original": orig, "preclean": pre, "final": final}
+    print(f"   {title[:40]}: {o:.2f} -> pre {p:.2f} -> final {f:.2f} "
+          f"({row['edits_accepted']}/{row['edits_tried']} edits, {mode})", flush=True)
+    return row
 
 
 def calibrate(args):
     """Judge reliability on restore.py outputs: run coverage, cheap and pairwise gates on original vs final."""
     judge = Judge(args.judge_url, args.judge_model)
-    rng = random.Random(args.seed)
-    out = []
+    rows = []
     for r in read_jsonl(args.inp):
-        orig, cand = r["original"], r["final"]
-        if cand == orig:
-            cand = r.get("rewrite", orig)
-        if cand == orig:
-            continue
+        cand = r["final"] if r["final"] != r["original"] else r.get("rewrite", r["original"])
+        if cand != r["original"]:
+            rows.append((r, cand))
+
+    def one(x):
+        r, cand = x
+        orig = r["original"]
+        rng = random.Random(args.seed + len(orig))
         ideas = ideas_of(judge, orig)
         cheap = cheap_gates(orig, cand)
         miss = coverage(judge, ideas, cand)
@@ -657,10 +806,11 @@ def calibrate(args):
                "ideas": ideas, "coverage_missing": miss, "self_coverage_missing": self_miss, "cheap": cheap,
                "pairwise": pw, "votes": votes,
                "verdict": "reject" if (cheap or miss or pw < 0) else "accept", "candidate": cand}
-        out.append(row)
-        write_jsonl(args.out, out)
         print(f"{r['title'][:50]:50s} ideas {len(ideas)} missing {len(miss)} self-missing {len(self_miss)} "
               f"pairwise {pw:+d} cheap {sorted(cheap)} -> {row['verdict']}", flush=True)
+        return row
+    with ThreadPoolExecutor(args.workers) as ex:
+        write_jsonl(args.out, list(ex.map(one, rows)))
 
 
 def main():
@@ -677,6 +827,7 @@ def main():
     ap.add_argument("--llm-tries", type=int, default=3)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--workers", type=int, default=10, help="posts in parallel")
     args = ap.parse_args()
     (run if args.cmd == "run" else calibrate)(args)
 
