@@ -1,6 +1,6 @@
 # Status
 
-Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 10:10 CET.
+Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 11:10 CET.
 
 Goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
 
@@ -43,7 +43,9 @@ Next: read r4 and DPO r2 outputs (not just numbers), then DPO on r4; notes-to-te
 | Whole-post, strict (URLs masked, no missing and no invented facts, n=8) | running on pgx1 | `logs/restore2.log` on pgx1 |
 | Paragraph mode (prose paragraphs only, worst first, per-paragraph fact gate) | running on pgx1 | `logs/restore_par.log` on pgx1, `scripts/restore.py --unit paragraph` |
 
-Next: compare the two on the 10 worst pipeline posts, read the outputs, then wire the better one into `scripts/deslop.py`.
+Result (strict, 10 worst posts): 8 changed, e.g. 0.99 -> 0.23, 0.94 -> 0.41, but low scores partly come from dropped substance; Alexey: the 0.23 version is "too transactional and boring". The detector rewards flat template text. Before/after page: https://claude.ai/artifact/GyhiQSUJe9eark7KjpJ2EW. Paragraph mode was paused (rewrote 0 of 1 paragraphs in post 1).
+
+Now: `scripts/deslop_gated.py` (subagent building): pre-clean the original (platform framing like "Lightning Lesson on Maven", lead-ins, filler), local sentence edits first, gates: content coverage judge, no invented facts, no new stylint violations, pairwise quality judge, then lower score. See PLAN.md "Objective, revised".
 
 ### 3. Highlighter
 

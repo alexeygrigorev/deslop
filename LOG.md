@@ -135,3 +135,4 @@
 - 11:00 Alexey on the before/after page: the 0.23 rewrite is too transactional and boring. The detector rewards flat template text, so the score cannot be the only objective. Added the revised objective to PLAN.md (coverage, no new stylint violations, pairwise quality judge, then score; prefer local edits) and the verdict plus his two marked tells to the gold set.
 - 11:02 Alexey: no need to say it's a Lightning Lesson on Maven; readers don't care. Added to the gold set and to the catalog as `platform-format-framing` (content, llm-prompt).
 - 11:05 Alexey: the Maven/LL framing was already in his original, so not the model's fault; clean such things from the originals before deslopping. Added step 5 (pre-clean) to the revised objective in PLAN.md.
+- 11:10 Started subagent for `scripts/deslop_gated.py` (pre-clean + local edits + coverage/invention/stylint/quality gates + score) on the same 10 posts; rebuilds the before/after page. STATUS.md updated.
