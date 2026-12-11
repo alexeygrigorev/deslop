@@ -80,8 +80,10 @@ class Judge:
 
     def ask(self, prompt, temperature=0.0, max_tokens=1500):
         for _ in range(3):  # retry on unparsable output
-            out = parse_json(chat(self.url, self.model, [{"role": "user", "content": prompt}],
-                                  temperature, max_tokens))
+            raw = chat(self.url, self.model, [{"role": "user", "content": prompt}], temperature, max_tokens)
+            if not raw:  # a dead judge must stop the run, not reject every edit silently
+                raise RuntimeError(f"judge {self.url} gave no answer after retries")
+            out = parse_json(raw)
             if out is not None:
                 return out
             temperature = 0.3
@@ -493,6 +495,10 @@ def apply_edits(text, edits):
     return tidy(text), applied + more
 
 
+FRAMING_IDEA_RE = re.compile(r"\b(?:maven|lightning lesson|free|\d+[- ]?minutes?|minute|hours?|format|platform|"
+                             r"live|demo|recording|online|zoom|hosted)\b", re.I)
+
+
 def preclean(text, judge, scorer, rng, n=3):
     """Edits are pooled from n proposals and kept one at a time: each must only remove words, pass the
     deterministic gates (facts may go with the framing, links may not), and the result must pass the
@@ -534,7 +540,12 @@ def preclean(text, judge, scorer, rng, n=3):
         tried.append({"edits": kept, "ok": False, "gates": {"cheap": {"too much removed": True}}})
         return text, ideas, tried, None
     miss = coverage(judge, ideas, cur)
-    tried.append({"edits": kept, "text": cur, "ok": not miss, "gates": {"coverage_missing": miss}, "final": True})
+    # the pre-clean removes format/platform framing and logistics filler on purpose (PLAN.md point 5):
+    # an idea that is only about those does not count as lost
+    excused = [m for m in miss if FRAMING_IDEA_RE.search(m)]
+    miss = [m for m in miss if m not in excused]
+    tried.append({"edits": kept, "text": cur, "ok": not miss, "gates": {"coverage_missing": miss},
+                  "excused": excused, "final": True})
     if miss:
         return text, ideas, tried, None
     return cur, ideas, tried, {"edits": kept, "text": cur}
@@ -544,7 +555,7 @@ def preclean(text, judge, scorer, rng, n=3):
 # 2. Local edits
 # ---------------------------------------------------------------------------
 
-SENT_RE = re.compile(r"[^.!?\n]+(?:[.!?]+|$)")
+SENT_RE = re.compile(r"(?:[^.!?\n]|[.!?](?=[^\s.!?]))+(?:[.!?]+|$)")  # "AGENTS.md", "1.5" stay inside
 
 # Sentence-level tells Alexey marked that the model must fix (FEEDBACK.md, data_gold/alexey_marks.jsonl).
 # Sentences with them are tried first, and a candidate must remove the pattern.
@@ -701,7 +712,9 @@ def local_edits(doc, args, judge, scorer, ideas, rng):
         new, sc, rec = try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, "sentence")
         rec["deletion_score"] = round(drop, 3)
         steps.append(rec)
-        print(f"   sentence {rec['result']:9s} {sent[:70]!r}", flush=True)
+        why = Counter(next(iter(c["rejected"])) if isinstance(c.get("rejected"), dict) else c.get("rejected", "ok")
+                      for c in rec["candidates"])
+        print(f"   sentence {rec['result']:9s} {sent[:70]!r} {dict(why)}", flush=True)
         if new:
             doc, base = new, sc
     return doc, base, steps
@@ -764,6 +777,8 @@ class LockedScorer:
 
 def run(args):
     import threading
+    for u in (args.url, args.judge_url):  # fail fast if a server is down
+        urllib.request.urlopen(u + "/models", timeout=30).read()
     scorer = LockedScorer()
     judge = Judge(args.judge_url, args.judge_model)
     rows = read_jsonl(args.inp)
