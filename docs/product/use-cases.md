@@ -45,3 +45,7 @@ The slop score below 0.2 is a proxy, not the goal. It can be lowered by flat, tr
 3. Check: stylint rules + highlighter flag what slipped through; fixes only where they pass the meaning and fluency gates.
 4. Review: Alexey approves or marks; marks feed the rules and the checker.
 A custom model is used only where it beats Claude + humanizer on a blind test or Alexey's marks.
+
+## The highlighter is part of the process (Alexey, 2026-12-11)
+
+"I want to use the highlighter as a part of the process." Every unslop flow is highlight-driven: highlight -> fix only the highlighted phrases -> re-highlight, until nothing is highlighted or there is no gain (max 3 rounds). No blind full rewrites. `write` drafts from the source and then enters the same loop. Fully AI-written texts saturate the document score, so highlights use local (per-sentence/window) scores plus calibrated tells. The highlights of each round stay visible to the writer.
