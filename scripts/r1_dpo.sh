@@ -4,6 +4,7 @@ set -euo pipefail
 cd ~/deslop/scripts
 PGX1="ssh -o BatchMode=yes -i $HOME/.ssh/id_ed25519_pgx1 10.77.53.1"
 while pgrep -f "dpo_samples_r1.jsonl" >/dev/null; do sleep 30; done
+$PGX1 "mkdir -p ~/deslop/data/pairs ~/deslop/logs"
 scp -q -i ~/.ssh/id_ed25519_pgx1 ../data/pairs/dpo_samples_r1.jsonl 10.77.53.1:deslop/data/pairs/
 scp -q -i ~/.ssh/id_ed25519_pgx1 common.py rewrite.py build_dpo.py gpu_score.py r1_dpo_pgx1.sh 10.77.53.1:deslop/scripts/
 $PGX1 "bash ~/deslop/scripts/r1_dpo_pgx1.sh" > ../logs/r1_dpo_pgx1.log 2>&1
