@@ -15,6 +15,7 @@ Best-of-4 on held-out drafts; "prose" = the 33 eval inputs that are prose and sc
 | SFT r1 | 0.722 | 1/33 | 0.476 | 0/29 | 0.80 / 0.67 | copies the draft |
 | SFT r2 | 0.332 | 8/33 | 0.367 | 3/29 | 0.31 / 0.45 | invents content, rejected |
 | DPO r1 (on SFT r1) | 0.538 | 0/33 | 0.484 | 0/29 | 0.80 / 0.68 | best usable so far |
+| SFT r4 (faithful data, 1 epoch) | 0.333 | 7/33 | 0.408 | 3/29 | 0.50 / 0.53 | runs long, adds small invented opinions |
 
 Voice: blind judge (Claude Opus, 3 reference Substack sections) preferred DPO r1 over Cadence in 17/20 pairs.
 
@@ -26,9 +27,9 @@ Not met yet: no model of ours gets frontier drafts below 0.2.
 
 | Item | Status | Where |
 |---|---|---|
-| SFT r4 | training on pgx2 (`deslop-sft-r4`), 56% at 10:06, ends ~11:40 | `/runs/sft-r4`, data `data/sft_r4.jsonl` (7,779 pairs: faithful drafts, facts and length filters) |
-| SFT r4 eval | queued on pgx2 (`r4_eval.sh`): merge, serve on 8003, eval both sets | `logs/r4_eval.log`, `runs/eval-r4-*.jsonl` |
-| DPO r2 (iterative, on DPO r1) | sampling DPO r1 on pgx1 (`r2_dpo.sh` on pgx2 drives it), then trains on pgx1, serves on 8005, evals | `logs/r2_dpo.log`, `logs/r2_dpo_pgx1.log` on pgx2 |
+| SFT r4 | done 11:19 (487 steps, 3.1 h); merged, served as `deslop-vllm-r4` on pgx2:8003 | `/runs/sft-r4`, data `data/sft_r4.jsonl` (7,779 pairs: faithful drafts, facts and length filters) |
+| SFT r4 eval | done: see results table | `logs/r4_eval.log`, `runs/eval-r4-*.jsonl` |
+| DPO r2 (iterative, on DPO r1) | stopped 11:40: too slow on the shared server (500/8,400 in 40 min), and its pairs pick the lower score with only a names/numbers check, which rewards flat text; redo with the gated pipeline's checks | `logs/r2_dpo.log`, `logs/r2_dpo_pgx1.log` on pgx2 |
 | Notes -> text route | tested untrained (0.416 vs 0.481 direct on 10 frontier drafts); notes extraction for training paused | `scripts/notes_test.py`, `scripts/make_notes.py`, `data/pairs/notes_voice.jsonl` |
 
 Lessons: drafts that summarize their target teach the model to invent (r2); facts filter needs the fixed proxy; 2 epochs at lr 2e-4 overfits; DPO on real drafts helps without losing facts.
