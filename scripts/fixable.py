@@ -183,7 +183,9 @@ class Units:
                             continue
                         root = any(t.dep_ == "ROOT" for t in tt)
                         dels = None
-                        if not root and sep:
+                        # only subordinate segments (after "because", "which", "so that", ...) can go;
+                        # a coordinated clause carries content of its own
+                        if not root and sep and sep[0].pos_ == "SCONJ":
                             # delete from the separator before the segment to the segment end
                             first = sep[0]
                             prev = first.i - 1
@@ -408,10 +410,20 @@ def process_group(rows, args, unitizer, scorer, pool):
             vjobs.append(apply(texts[d], [edit_of(u, f)]))
             vown.append((d, u, f))
     vs = scorer.score(vjobs) if vjobs else []
+    best_rw, best_del = {}, {}
     for (d, u, f), s in zip(vown, vs):
         g = bases[d] - s
-        if g > u.get("gain", -9):
-            u["gain"], u["fix"] = g, f
+        box = best_del if f == "" else best_rw
+        if id(u) not in box or g > box[id(u)][0]:
+            box[id(u)] = (g, f)
+    for d, u in work:
+        rw, dl = best_rw.get(id(u)), best_del.get(id(u))
+        # prefer a rewrite (keeps the content) unless deletion is clearly better
+        pick = rw if rw and (not dl or rw[0] >= 0.8 * dl[0]) else dl
+        if pick:
+            u["gain"], u["fix"] = pick
+            u["gain_rewrite"] = round(rw[0], 4) if rw else None
+            u["gain_delete"] = round(dl[0], 4) if dl else None
     results = []
     for d, r in enumerate(rows):
         units = [u for (dd, u) in work if dd == d]
@@ -452,7 +464,8 @@ def pub(u):
     return {"start": u["start"], "end": u["end"], "text": u["text"], "granularity": u["granularity"],
             "gain": round(u.get("gain", 0.0), 4), "fix": u.get("fix"), "deletable": u["del"] is not None,
             "sent_drop": u.get("sent_drop"), "selected": u.get("selected", False),
-            "applied": u.get("applied", False), "del": u["del"], "sent": u["sent"]}
+            "applied": u.get("applied", False), "del": u["del"], "sent": u["sent"],
+            "gain_rewrite": u.get("gain_rewrite"), "gain_delete": u.get("gain_delete")}
 
 
 def recheck(results, args, scorer, pool):
