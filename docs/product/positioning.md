@@ -6,6 +6,10 @@ Help creators produce more natural content. Not bypass detectors. (Alexey, 2026-
 
 A creator writes with AI help, then deslop shows them which phrases make the text read as AI-written and how to fix each one, in their own voice, without losing facts or making the writing worse. The detector score is a measuring stick for "reads as AI", not the goal.
 
+## Decision (Alexey, 2026-12-11)
+
+The space is crowded (150+ humanizers, free agent skills, Grammarly, open models). Plan: use deslop internally first (Alexey's content pipeline, writing assistant, agents), and test outside interest with a landing page at alexeygrigorev.com/unslop under the name Unslop. Build more only if people show interest. Expensive training rounds pause until the highlighter wins a blind test against Claude + humanizer.
+
 ## Main feature: the highlighter
 
 The highlighter is the main feature (Alexey, 2026-12-11). It marks the giveaway phrases (whole phrases, clauses or sentences), and for each one offers a fix that was checked to lower the "reads as AI" signal while keeping the meaning. The writer decides. See [highlighter.md](highlighter.md).
