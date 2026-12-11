@@ -50,3 +50,7 @@ Overall: humanizer 11, deslop 2, tie 2 (was 15:0). Meaning: humanizer 10, tie 5,
 - casual filler and slang that is not Alexey's voice: "kick off", "chatting", "just", "right here", "jot down", "half-baked", "kickin' off";
 - edits on posts that were fine: humanizer often changed nothing or one word and won.
 Lessons: (1) a much stricter meaning gate (strong judge, both directions, any change of claim/term = reject); (2) ban slang/filler in fixes and add them as tells; (3) edit only where a fix clearly helps; leave good posts alone.
+
+## 2026-12-11: rematch, fixer v4 vs Claude + humanizer (same 15 posts)
+
+Overall: tie 11, humanizer 4, deslop 0. v4 is safe (no broken text, no drift in the pack) but changes little (6 of 15 posts) and some edits are stiffer ("held", "resulted in"). Humanizer won where it fixed a real artifact ("Register here, linking to") or dropped filler. Lesson: the local 9B rewriter is not the right fix engine; its value is in the flags and the gates. Next test: Claude writes the fixes for our highlighter's flagged sentences, under our gates.
