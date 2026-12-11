@@ -42,3 +42,11 @@ The best rewrite (0.29) was rejected for "invented: 2, Memory". Both were false 
 ## 2026-12-11: "we need to be better than humanizer, let's compare"
 
 Blind Claude judge, 25 texts (10 frontier drafts, 15 pipeline posts), deslop span fixes vs Claude + blader/humanizer (a32f244): humanizer preferred 25/25 overall. Reasons: our fixer's splicing produced doubled words and broken grammar ("creates creates", "If if", "You need You need"), truncated sentences and dropped content; on short posts that already sound human, the version with the fewest edits won. Lesson: every edit must pass a fluency and meaning check, and the tool must leave good text alone. Scores alone said the opposite (deslop 8/15 below 0.2, humanizer 0/15).
+
+## 2026-12-11: rematch, fixer v3 vs Claude + humanizer (blind Claude judge, 15 pipeline posts)
+
+Overall: humanizer 11, deslop 2, tie 2 (was 15:0). Meaning: humanizer 10, tie 5, deslop 0. Text is no longer broken; losses now come from:
+- meaning drift the base-model judge passes: "build with other people" -> "ship with others", "estimated" -> "checked", "regression eval" -> "test", "memory library" -> "library", "You draft a fix" (agent drafted it), "won't happen just by themselves" (changes a no-guarantee claim);
+- casual filler and slang that is not Alexey's voice: "kick off", "chatting", "just", "right here", "jot down", "half-baked", "kickin' off";
+- edits on posts that were fine: humanizer often changed nothing or one word and won.
+Lessons: (1) a much stricter meaning gate (strong judge, both directions, any change of claim/term = reject); (2) ban slang/filler in fixes and add them as tells; (3) edit only where a fix clearly helps; leave good posts alone.
