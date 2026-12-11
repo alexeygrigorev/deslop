@@ -360,10 +360,19 @@ function onMouseUp(ev) {
   }
   const r = sel.getRangeAt(0);
   const ca = r.startContainer.parentElement?.closest(".text"), cb = r.endContainer.parentElement?.closest(".text");
-  const c1 = ca || (r.startContainer.closest && r.startContainer.closest(".text")), c2 = cb || (r.endContainer.closest && r.endContainer.closest(".text"));
-  if (!c1 || !c2 || c1.dataset.v !== c2.dataset.v) return;
+  let c1 = ca || (r.startContainer.closest && r.startContainer.closest(".text")), c2 = cb || (r.endContainer.closest && r.endContainer.closest(".text"));
+  // a selection that runs past the text (to the card edge or into padding) is clipped to the text it covers
+  if (!c1 || !c2) {
+    const hit = [...document.querySelectorAll("#main .text")].filter(t => r.intersectsNode(t));
+    if (!hit.length) return;
+    if (!c1) { c1 = hit[0]; }
+    if (!c2) { c2 = hit[hit.length - 1]; }
+  }
+  if (c1.dataset.v !== c2.dataset.v) return;
   const v = c1.dataset.v, text = doc().versions.find(x => x.name === v).text;
-  let s = offsetIn(c1, r.startContainer, r.startOffset), e = offsetIn(c2, r.endContainer, r.endOffset);
+  const startIn = c1.contains(r.startContainer), endIn = c2.contains(r.endContainer);
+  let s = startIn ? offsetIn(c1, r.startContainer, r.startOffset) : Number(c1.dataset.base);
+  let e = endIn ? offsetIn(c2, r.endContainer, r.endOffset) : Number(c2.dataset.base) + c2.textContent.length;
   if (e < s) [s, e] = [e, s];
   while (s < e && /\s/.test(text[s])) s++;
   while (e > s && /\s/.test(text[e - 1])) e--;
