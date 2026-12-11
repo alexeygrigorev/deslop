@@ -5,8 +5,8 @@ set -euo pipefail
 cd ~/deslop/scripts
 # 1. wait for both slopify batches (they append as they go)
 while [ "$(docker ps -q --filter ancestor=deslop-slopgpu --filter status=running | xargs -r docker inspect -f '{{.Config.Cmd}}' | grep -c slopify.py)" -gt 0 ]; do sleep 60; done
-wc -l ../data/pairs/sft_wiki_r1.jsonl ../data/pairs/sft_wiki_r1b.jsonl
-cat ../data/pairs/sft_wiki_r1.jsonl ../data/pairs/sft_wiki_r1b.jsonl > ../data/pairs/sft_wiki_all.jsonl
+wc -l ../data/pairs/sft_wiki_r1*.jsonl
+cat ../data/pairs/sft_wiki_r1.jsonl ../data/pairs/sft_wiki_r1b.jsonl ../data/pairs/sft_wiki_r1c.jsonl > ../data/pairs/sft_wiki_all.jsonl
 # 2. score drafts; build_sft keeps drafts >= 0.5 and applies the facts/length filters
 docker run --rm --device=nvidia.com/gpu=all --ipc=host -v ~/.cache/huggingface:/root/.cache/huggingface -v ~/deslop:/deslop \
   deslop-slopgpu python /deslop/scripts/gpu_score.py /deslop/data/pairs/sft_wiki_all.jsonl \
