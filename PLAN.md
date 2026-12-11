@@ -124,3 +124,10 @@ Prefer local edits of flagged phrases over whole-post rewrites, so the argument 
 5. Pre-clean the original before deslopping (Alexey, 2026-12-11: "not a fault of the model here, clean it from the originals before deslopping"): remove content-level tells that are in the source, not added by the model: platform/format framing ("Lightning Lesson on Maven"), lead-ins ("In this lesson, you'll learn:"), filler that restates logistics. Rules come from the catalog (`detect: llm-prompt` content tells) and stylint; the pre-clean must pass the same coverage gate.
 6. Posts are plain text (Alexey, 2026-12-11: "make sure we don't have markdown in posts"): no added `#` headings, bold, `*` bullets, markdown links, backticks or `>` quotes; plain `- ` lines only where the original has them. Hard gate in `deslop_gated.py`.
 7. Only units with post copy go in: DataOps units whose body is planning notes (Angle:, Source idea:, "Do not approve ...", "Teaser text not written yet") are skipped. 3 of 154 pipeline units are like that.
+
+## Distill the span fixer into the model (2026-12-11)
+
+The span fixer (`scripts/fixable.py`) is the only method that brings real posts below 0.2 on average (151 pipeline posts: mean 0.607 -> 0.122) while keeping the author's text, but it is a slow search. Distill it:
+1. Run the fixer (cosmetic and markdown-only edits rejected, `fixable.cosmetic`) on 600 real AI prose drafts (196 writing-assistant pieces, 404 podwiki pages), split over both boxes.
+2. Training pairs: draft -> fixed draft, kept only if the fixed text keeps facts (fact_keep, no invented names), adds no markdown, length within 0.85-1.15, and its score is below the draft's.
+3. SFT r5 from base (or from DPO r1) on these pairs plus Alexey's gold fixes from the review tool; eval on the prose and frontier sets; read outputs before reporting.

@@ -326,6 +326,20 @@ def clean_fix(u, raw, text, sents):
     return r
 
 
+MD_ADDED_RE = re.compile(r"^\s*#{1,6}\s|\*\*|__|^\s*\*\s|\[[^\]]+\]\(|`|^\s*>", re.M)
+
+
+def cosmetic(old, new):
+    """True when a fix only changes punctuation, case or whitespace, or adds markdown.
+
+    Such edits lower the detector score without changing the writing (e.g. dropping a final
+    period), so they must not count as fixes (Alexey's review, 2026-12-11)."""
+    norm = lambda s: re.sub(r"[\W_]+", " ", s.lower()).split()
+    if norm(old) == norm(new):
+        return True
+    return bool(MD_ADDED_RE.search(new)) and not MD_ADDED_RE.search(old)
+
+
 def apply(text, edits):
     """edits: [(start, end, replacement)] non-overlapping, original coordinates."""
     out, pos = [], 0
@@ -410,7 +424,7 @@ def process_group(rows, args, unitizer, scorer, pool):
         fixes = []
         for raw in raws:
             f = clean_fix(u, raw, texts[d], parsed[d][0])
-            if f and f not in fixes and fact_keep(u["text"], f) >= 0.8:
+            if f and f not in fixes and fact_keep(u["text"], f) >= 0.8 and not cosmetic(u["text"], f):
                 fixes.append(f)
         if u["del"] and fact_keep(u["text"], "") >= 0.8:
             fixes.append("")
