@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deslop Review</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">Deslop review</div>
+  <label class="field">Set <select id="set"></select></label>
+  <div class="docnav">
+    <button id="prev" title="Previous document (k)">&larr;</button>
+    <select id="doc"></select>
+    <button id="next" title="Next document (j)">&rarr;</button>
+  </div>
+  <div class="toggles">
+    <label title="Slop highlights (h)"><input type="checkbox" id="t-hl" checked> Highlights</label>
+    <label title="Word diff between versions (d)"><input type="checkbox" id="t-diff"> Diff</label>
+    <label title="Comment marks (c)"><input type="checkbox" id="t-cm" checked> Comments</label>
+    <label id="w-changed" hidden title="Long texts: hide unchanged paragraphs (u)"><input type="checkbox" id="t-changed"> Changed only</label>
+  </div>
+</header>
+
+<div class="layout">
+  <main id="main"><p class="empty">Loading…</p></main>
+  <aside class="side">
+    <section class="composer" id="composer">
+      <h2 id="c-title">New comment</h2>
+      <p class="hint" id="c-target">Select text in either version to comment on a span, or use “Comment on paragraph” / “Verdict”.</p>
+      <div class="labels" id="c-labels"></div>
+      <label class="lbl">Note <textarea id="c-note" rows="3" placeholder="What is wrong or right here"></textarea></label>
+      <label class="lbl">Suggested fix <span class="opt">optional, replaces the span</span>
+        <textarea id="c-fix" rows="3" placeholder="How it should read"></textarea></label>
+      <div class="actions">
+        <button id="c-copy" class="ghost" title="Copy the selected span into the fix">Copy span to fix</button>
+        <span class="grow"></span>
+        <button id="c-cancel" class="ghost">Cancel</button>
+        <button id="c-save" class="primary" title="Ctrl+Enter">Save</button>
+      </div>
+      <p class="err" id="c-err" hidden></p>
+    </section>
+    <section class="list">
+      <h2>Comments <span id="l-count" class="count"></span></h2>
+      <div id="l-items"></div>
+    </section>
+  </aside>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
