@@ -49,3 +49,7 @@ A custom model is used only where it beats Claude + humanizer on a blind test or
 ## The highlighter is part of the process (Alexey, 2026-12-11)
 
 "I want to use the highlighter as a part of the process." Every unslop flow is highlight-driven: highlight -> fix only the highlighted phrases -> re-highlight, until nothing is highlighted or there is no gain (max 3 rounds). No blind full rewrites. `write` drafts from the source and then enters the same loop. Fully AI-written texts saturate the document score, so highlights use local (per-sentence/window) scores plus calibrated tells. The highlights of each round stay visible to the writer.
+
+## House style is enforced, not only AI tells (Alexey, 2026-12-11)
+
+"Yes they fire on human prose but I don't want to have them in my writing." The Simple Wikipedia calibration only decides what is labelled an AI tell. House-style rules (no em/en dashes or double hyphens, no semicolons, use contractions) are enforced on every unslop output regardless.
