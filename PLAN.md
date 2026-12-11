@@ -121,3 +121,4 @@ The detector score alone rewards flat, transactional template text: the Ask-for-
 3. Quality: a pairwise judge rates it at least as specific and engaging as the original, in Alexey's voice.
 4. Then: lower slop score.
 Prefer local edits of flagged phrases over whole-post rewrites, so the argument and voice stay.
+5. Pre-clean the original before deslopping (Alexey, 2026-12-11: "not a fault of the model here, clean it from the originals before deslopping"): remove content-level tells that are in the source, not added by the model: platform/format framing ("Lightning Lesson on Maven"), lead-ins ("In this lesson, you'll learn:"), filler that restates logistics. Rules come from the catalog (`detect: llm-prompt` content tells) and stylint; the pre-clean must pass the same coverage gate.
