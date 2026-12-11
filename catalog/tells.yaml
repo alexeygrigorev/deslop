@@ -59,6 +59,7 @@ tells:
   - BM:skills/newsletter-editor/references/alexey-style.md#formatting
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 16)
   - BM:skills/human-copy/references/recipe.md (step 6)
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#19-bold-as-decoration
   conflicts:
   - '[assistants#conflicts] Banned by stylint; DataTalksClub/docs article.md allows minimal bold.'
   notes:
@@ -70,6 +71,7 @@ tells:
   - stylint:bold
   - aisl:bold-italic-emphasis
   - assistants:bold-in-body
+  - humanizer:bold-decoration
 - id: italic
   name: Italic markdown
   category: formatting-punctuation
@@ -237,6 +239,7 @@ tells:
   - TWA:skills/shoot-the-article/references/social.md
   - TWA:process/style-curation.md#markdown-formatting-rules
   - TWA:articles/interviews/prompts/slop-tells.md#vocabulary-tells
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#8-dashes-as-the-universal-connector
   conflicts:
   - '[aisl:em-dash] AI-Shipping-Labs/content/README.md "Style guide" still says "Use em dashes (—) not double hyphens (--)". STYLING_GUIDE.md asks for " - " spacing around dashes. Treat the README line as stale.'
   - '[assistants:em-dash] BM newsletter-editor critique-style.md (2026-10-30, Alexey''s own edit log) has "Using an em dash for an aside, not a new sentence": Alexey''s version "I like Google Recorder because it works offline too – also on planes." Why: "An em dash signals ''by the way'' without forcing me to open a whole new sentence." The same skill''s alexey-style.md (2026-12-02) says "Do not use em dashes."'
@@ -251,6 +254,7 @@ tells:
   - stylint:em-dash
   - aisl:em-dash
   - assistants:em-dash
+  - humanizer:dashes
 - id: en-dash
   name: En dash
   category: formatting-punctuation
@@ -278,6 +282,7 @@ tells:
   - BM:tools/slop-detect/slop_detect.py#HARD_TELLS
   - BM:skills/alexey-standing-corrections/references/wording-email-telegram.md#wording
   - BM:skills/email-rules/references/drafting-and-style.md#style
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#8-dashes-as-the-universal-connector
   conflicts:
   - '[assistants#conflicts] stylint calls the en dash "a generated-prose hard tell"; DataTalksClub/docs/.claude/commands/article.md (2026-12-09) requires "` – ` (en-dash)" with spaces.'
   notes:
@@ -287,6 +292,7 @@ tells:
   merged_from:
   - stylint:en-dash
   - assistants:en-dash
+  - humanizer:dashes
 - id: double-hyphen
   name: Double hyphen
   category: formatting-punctuation
@@ -323,6 +329,7 @@ tells:
   - TWA:articles/_meta/substack-writing-style.md#sentences-and-paragraphs
   - TWA:skills/shoot-the-article/references/voice.md#em-dashes
   - TWA:process/style-polished.md#things-to-avoid
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#8-dashes-as-the-universal-connector
   conflicts:
   - '[assistants:spaced-hyphen-dash] BM (posts t2215u, emails t656u/t827u, landing pages t2215u): "no em dash, no en dash, no hyphen used as a dash between clauses (` - `), and no bullet lines that start with `- `"; "no em or en dash, no spaced hyphen; compounds like layoff-proof keep the hyphen". Email list rule: "For lists use `1.` `2.` `3.` or plain paragraphs." TWA (AGENTS.md 2026-08-29, style-curation 2026-05-16): "Spaces around dashes: Use ` - ` not `-` when writing text"; substack-writing-style: "The spaced hyphen is the connector of choice"; voice.md (2026-11-27): "One dash per sentence at most." TWA style-polished: two dashes creating a parenthetical is a problem; one is "usually fine". BM wording-email-telegram t885u also says "Split into two sentences or use a comma/hyphen instead" for semicolons, which predates the stricter t2215u scan. Check command (BM deslop final pass, landing-pages): rg -n "—|–| - |;|·" copy.md'
   notes:
@@ -332,6 +339,7 @@ tells:
   merged_from:
   - stylint:double-hyphen
   - assistants:spaced-hyphen-dash
+  - humanizer:dashes
 - id: emoji-bullet
   name: Emoji bullet
   category: formatting-punctuation
@@ -436,6 +444,7 @@ tells:
   - BM:skills/email-rules/references/drafting-and-style.md#style
   - TWA:process/style-polished.md#formatting-rules
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md (Wikipedia formatting tells)
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#21-curly-quotation-marks
   conflicts:
   - '[assistants:curly-quotes] (inconsistency): BM newsletter-editor/references/alexey-style.md itself writes contractions with curly apostrophes ("it’s, we’ll, don’t, I’ve", "let’s").'
   notes:
@@ -447,6 +456,7 @@ tells:
   - stylint:smart-quotes
   - aisl:smart-quotes
   - assistants:curly-quotes
+  - humanizer:curly-quotes
 - id: quote-punctuation
   name: Punctuation inside quotation marks
   category: formatting-punctuation
@@ -1518,12 +1528,14 @@ tells:
   - alexeygrigorev/stylint/stylint/tags.py
   - alexeygrigorev/stylint/stylint/explanations.py
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 13)
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#11-passive-voice-and-missing-subjects
   notes:
   - '[stylint:past-tense-fragment] Added 2026-05-22 (44bcade: Add agent docs and style rules).'
   - '[assistants:sentence-starts-bare-verb] description: Dropped subjects and abstract subjects.'
   merged_from:
   - stylint:past-tense-fragment
   - assistants:sentence-starts-bare-verb
+  - humanizer:passive-missing-subject
 - id: paragraph-too-long
   name: Paragraph too long
   category: rhythm
@@ -1696,12 +1708,14 @@ tells:
   - alexeygrigorev/stylint/stylint/explanations.py
   - TWA:skills/shoot-the-article/references/voice.md#incantatory-repetition
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 14, "no run of 3 sentences with the same first word")
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#7-repeated-sentence-openings
   notes:
   - '[stylint:parallel-sentences] Added 2026-05-16 (3ab8d56: Refactor errors to Finding dataclass + Tag enum; add --ignore CLI; document tags in README).'
   - '[assistants:anaphora-run] description: The same clause template three or more times for rhythm.'
   merged_from:
   - stylint:parallel-sentences
   - assistants:anaphora-run
+  - humanizer:repeated-openings
 - id: choppy-rhythm
   name: Choppy rhythm
   category: rhythm
@@ -2298,6 +2312,7 @@ tells:
   - alexeygrigorev/stylint/stylint/style_guide/voice.md#voice-rules ('Active voice. Do this, not This should be done')
   - TWA:process/style-curation.md#sentence-structure
   - BM:skills/newsletter-editor/references/alexey-style.md#point-of-view
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#11-passive-voice-and-missing-subjects
   notes:
   - '[stylint:passive-voice] Stative participles ''set/needed/required/meant'' are flagged as fixable; ''allowed/expected'' are exceptions (2ccb585, 2026-06-11). Added 2026-06-10 (812654d: Add --nlp passive-voice check; ban ''close the loop'' and ''rough/sharp edges'').'
   - '[assistants:passive-voice] stylint `passive-voice` needs `--nlp` and is ignored for posts.'
@@ -2305,6 +2320,7 @@ tells:
   merged_from:
   - stylint:passive-voice
   - assistants:passive-voice
+  - humanizer:passive-missing-subject
 - id: slop-score
   name: AI slop classifier score
   category: voice-register
@@ -4043,9 +4059,11 @@ tells:
   pattern: 'substring, case-insensitive: marks a pivotal moment'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#13-inflated-significance
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:marks-a-pivotal-moment
+  - humanizer:inflated-significance
 - id: turning-point
   name: '''turning point'''
   category: hype-register
@@ -4073,9 +4091,11 @@ tells:
   pattern: 'substring, case-insensitive: testament to'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#13-inflated-significance
   notes: 'Added 2026-11-18 (d956a51: Incorporate voi-slop-detect-380M clear-trigger analysis into stylint). voi-slop-detect-380M vocabulary soft tell (ported 2026-11-18).'
   merged_from:
   - stylint:testament-to
+  - humanizer:inflated-significance
 - id: deep-dive
   name: '''deep dive'''
   category: hype-register
@@ -4169,9 +4189,11 @@ tells:
   pattern: 'substring, case-insensitive: experts argue'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#17-borrowed-authority
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:experts-argue
+  - humanizer:borrowed-authority
 - id: industry-reports-suggest
   name: '''industry reports suggest'''
   category: hype-register
@@ -4551,9 +4573,11 @@ tells:
   pattern: 'substring, case-insensitive: the hardest part'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#4-staged-run-up-before-the-point
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:the-hardest-part
+  - humanizer:staged-run-up
 - id: the-trickiest-step
   name: '''the trickiest step'''
   category: hype-register
@@ -4793,9 +4817,11 @@ tells:
   pattern: 'substring, case-insensitive: serves as'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#18-avoiding-is-are-and-has
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:serves-as
+  - humanizer:copula-avoidance
 - id: stands-as
   name: '''stands as'''
   category: vocabulary
@@ -4807,9 +4833,11 @@ tells:
   pattern: 'substring, case-insensitive: stands as'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#18-avoiding-is-are-and-has
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:stands-as
+  - humanizer:copula-avoidance
 - id: stands-in-for
   name: '''stands in for'''
   category: vocabulary
@@ -4905,9 +4933,11 @@ tells:
   pattern: 'substring, case-insensitive: boasts a'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#18-avoiding-is-are-and-has
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:boasts-a
+  - humanizer:copula-avoidance
 - id: let-me-tell-you
   name: '''let me tell you'''
   category: framing-meta
@@ -4961,9 +4991,11 @@ tells:
   pattern: 'substring, case-insensitive: i want to be clear'
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASES
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#5-arguing-with-no-one
   notes: In the initial commit 2026-05-16 (8b96ea6).
   merged_from:
   - stylint:i-want-to-be-clear
+  - humanizer:arguing-with-no-one
 - id: you-could-also
   name: '''you could also'''
   category: vocabulary
@@ -6535,12 +6567,14 @@ tells:
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASE_PATTERNS
   - AI-Shipping-Labs/workshops-content/_docs/02-01-structure.md#writing-titles
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#3-sayings-that-sound-deep
   notes:
   - '[stylint:the-question-issue-framing] Added 2026-07-12 (127cb28: Tighten ''the X question'' regex: require verb after to avoid false positives).'
   - '[aisl:the-x-question] description: Do not use "the X question" or similar constructions in titles or prose. State the topic directly.'
   merged_from:
   - stylint:the-question-issue-framing
   - aisl:the-x-question
+  - humanizer:sayings-that-sound-deep
 - id: folder-file-as-actor
   name: folder/file as actor
   category: sentence-construction
@@ -6603,6 +6637,7 @@ tells:
   - TWA:skills/shoot-the-article/references/social.md
   - TWA:process/style-curation.md ("No \"not just X, but also Y\"")
   - TWA:process/style-polished.md#things-to-avoid
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#1-not-x-but-y
   conflicts:
   - '[assistants:negative-parallelism] post checklist rule 7 - "\"Not because X, but because Y\" is allowed by the script, and the polish guide still calls \"Not X, but Y\" a rhythm trick. Alexey approved it in the story post (t67u), so keep it there." Wikipedia (via literature notes): "often correcting a misconception nobody raised".'
   notes:
@@ -6612,6 +6647,7 @@ tells:
   merged_from:
   - stylint:negative-parallelism-its-not-x-its-y
   - assistants:negative-parallelism
+  - humanizer:not-x-but-y
 - id: is-plenty
   name: is plenty
   category: vocabulary
@@ -6908,9 +6944,11 @@ tells:
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#REGISTER_PATTERNS
   - alexeygrigorev/stylint/research/slop-triggers/analysis.md
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#6-forced-triads
   notes: Added 2026-11-18 (d956a51). 1 hit, 0.999.
   merged_from:
   - stylint:register-tri-list-cover
+  - humanizer:forced-triads
 - id: register-when-you-pair
   name: when-you-pair
   category: rhetorical-pattern
@@ -7012,6 +7050,7 @@ tells:
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 9, `stylint --prompt empty-rhetoric`)
   - BM:skills/newsletter-editor/references/critique-style.md#removing-topic-introducer-openers----this
   - BM:skills/social-content-studio/references/alexey-style.md#avoid-throat-clearing
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#4-staged-run-up-before-the-point
   notes:
   - '[stylint:throat-clearing-announcement] Added 2026-10-07 (dd92d83). Candidate words to scan: worth, plainly, clear, simply, short version, bottom line, the thing is, matters, important, only, in other words. Regex neighbours: banned-phrase ''worth <gerund>'', ''here is a ...'', ''i want to be clear'', ''let me explain''.'
   - '[assistants:throat-clearing] Alexey on "worth stating plainly": "I''d never use anything like that." (deepseek-harness draft). critique-style marks this section "<--- THIS". voice.md: "This is broader than stylint''s `worth <gerund>` check."'
@@ -7019,6 +7058,7 @@ tells:
   merged_from:
   - stylint:throat-clearing-announcement
   - assistants:throat-clearing
+  - humanizer:staged-run-up
 - id: attention-directing-imperative
   name: Attention-directing imperative
   category: framing-meta
@@ -7068,6 +7108,7 @@ tells:
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 10)
   - BM:skills/human-copy/SKILL.md ("do not write mirrored sentence pairs (E47, E48)")
   - BM:skills/human-copy/references/findings.md#large-effects
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#3-sayings-that-sound-deep
   conflicts:
   - '[assistants:mirrored-aphorism-pair] TWA social.md (2026-08-20) gives "Most LLM eval suites test the model. The right ones test the pipeline." as a GOOD statement hook, which is this pattern. Alexey''s own newsletter edit (critique-style) kept an always/never symmetry: "The always/never symmetry in the second example reads more like a rule than a description."'
   notes:
@@ -7077,6 +7118,7 @@ tells:
   merged_from:
   - stylint:mirrored-aphorism-pair
   - assistants:mirrored-aphorism-pair
+  - humanizer:sayings-that-sound-deep
 - id: manufactured-decisiveness
   name: Manufactured decisiveness
   category: rhetorical-pattern
@@ -7147,6 +7189,7 @@ tells:
   - TWA:process/style-polished.md ("Redundant sentences that repeat what the previous sentence just said")
   - BM:skills/newsletter-editor/references/alexey-style.md ("Avoid repeating the same claim in different words.")
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md ("formulaic \"Despite these challenges\" and \"Future Outlook\" endings")
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#2-one-line-closers-and-dramatic-fragments
   conflicts:
   - '[assistants:summarizing-close] TWA voice.md "The close" asks to "restate the arc compactly, extract the principle, look forward".'
   notes:
@@ -7156,6 +7199,7 @@ tells:
   merged_from:
   - stylint:redundant-recap
   - assistants:summarizing-close
+  - humanizer:one-line-closers
 - id: pointer-sentence
   name: Pointer sentence ('X makes this visible')
   category: sentence-construction
@@ -7896,6 +7940,7 @@ tells:
   - BM:skills/marketing/references/deslop.md
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 14, "no three or more items joined by \"and\"")
   - TWA:skills/shoot-the-article/references/voice.md#epigram-tails-and-slogan-closes
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#6-forced-triads
   notes:
   - '[stylint:rule-of-three-rhythm] The ''It''s not X, it''s Y'' form is regex-detected (banned-phrase ''negative parallelism''); tri-list covers in announcements by announcement-register ''tri-list-cover''.'
   - '[stylint:rule-of-three-rhythm] description: Contrast templates and triplets used for cadence rather than content.'
@@ -7903,6 +7948,7 @@ tells:
   merged_from:
   - stylint:rule-of-three-rhythm
   - assistants:rule-of-three
+  - humanizer:forced-triads
 - id: abstract-opener-announcing-move
   name: Abstract opener that announces the next move
   category: framing-meta
@@ -7926,9 +7972,11 @@ tells:
   detect: llm-prompt
   source:
   - alexeygrigorev/stylint/stylint/style_guide/polish.md#judgment-patterns
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#2-one-line-closers-and-dramatic-fragments
   notes: Mechanised partially by label-fragment, anaphoric-no, past-tense-fragment and choppy-rhythm. But alexey-draft.md warns not to add casual fragments to simulate humanity.
   merged_from:
   - stylint:fragment-for-emphasis
+  - humanizer:one-line-closers
 - id: document-as-actor
   name: Document or artifact as the subject of an action verb
   category: sentence-construction
@@ -8114,6 +8162,7 @@ tells:
   - alexeygrigorev/stylint/stylint/style_guide/polish.md#trailing--ing-clauses
   - TWA:process/style-curation.md#sentence-structure
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#15-shallow--ing-phrases
   notes:
   - '[stylint:trailing-abstract-gerund] The leading form is regex-detected by gerund-opener.'
   - '[stylint:trailing-abstract-gerund] description: Drop trailing abstract gerunds.'
@@ -8121,6 +8170,7 @@ tells:
   merged_from:
   - stylint:trailing-abstract-gerund
   - assistants:trailing-ing-clause
+  - humanizer:shallow-ing
 - id: gendered-generic-referent
   name: Gendered generic referent
   category: vocabulary
@@ -8425,12 +8475,14 @@ tells:
   - AI-Shipping-Labs/workshops-content/_docs/03-01-readme.md#voice-and-links
   - AI-Shipping-Labs/workshops-content/_docs/03-02-step-files.md#treat-the-transcript-as-input
   - AI-Shipping-Labs/wiki/CONTENT_GUIDE.md ("Do not publish maintenance notes, agent instructions, or SEO scaffolding.")
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#25-writing-about-the-document-instead-of-its-subject
   notes:
   - '[stylint:internal-process-leak] ''source material'' as an opener is regex-detected (banned-phrase ''scope/source material opener'').'
   - '[aisl:production-meta-commentary] description: Notes about the content creation process, missing evidence, source files or editing decisions shipped to readers.'
   merged_from:
   - stylint:internal-process-leak
   - aisl:production-meta-commentary
+  - humanizer:about-the-document
 - id: leaked-assignment-instructions
   name: Assignment instructions leaked into prose
   category: framing-meta
@@ -8743,8 +8795,10 @@ tells:
   detect: llm-prompt
   source:
   - alexeygrigorev/stylint/stylint/style_guide/formatting.md#headings
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#20-decorative-headings
   merged_from:
   - stylint:emoji-heading
+  - humanizer:decorative-headings
 - id: numbered-headings
   name: Numbered headings
   category: formatting-punctuation
@@ -8899,9 +8953,11 @@ tells:
   pattern: (?i)not only\b.{1,80}\bbut also\b
   source:
   - AI-Shipping-Labs/workshops-content/2026/04/2026-04-28-personal-brand-for-developers/06-draft-with-ai.md
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#1-not-x-but-y
   notes: Scope - LinkedIn posts for developers.
   merged_from:
   - aisl:not-only-but-also
+  - humanizer:not-x-but-y
 - id: stock-phrases
   name: Stock AI phrases
   category: vocabulary
@@ -9389,11 +9445,13 @@ tells:
   - BM:skills/human-copy/references/findings.md
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md
   - TWA:skills/shoot-the-article/references/voice.md#aphoristic-headings
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#20-decorative-headings
   conflicts:
   - '[assistants:title-case-headings] BM deslop/landing pages (t118u, 2026-11-14): sentence case for section headings. TWA archive headings are Title Case and are the "good" examples: "How Room Detection Works", "When Minsearch Is the Right Tool". BM human-copy: "Title Case headings and the no-dashes rule move the score by about 0.03; report that with evidence rather than dropping them (t374u, experiments E2, E3)."'
   notes: 'CONFLICT. BM deslop/landing pages (t118u, 2026-11-14): sentence case for section headings. TWA archive headings are Title Case and are the "good" examples: "How Room Detection Works", "When Minsearch Is the Right Tool". BM human-copy: "Title Case headings and the no-dashes rule move the score by about 0.03; report that with evidence rather than dropping them (t374u, experiments E2, E3)." Measured 0.610 to 0.583 (E2).'
   merged_from:
   - assistants:title-case-headings
+  - humanizer:decorative-headings
 - id: bold-lead-in-bullets
   name: Bold lead-in bullets (inline-header lists)
   category: structure-headings
@@ -9411,9 +9469,11 @@ tells:
   - BM:tools/slop-detect/slop_detect.py#SOFT_TELLS (bold-bullet)
   - TWA:articles/interviews/prompts/slop-tells.md#structural-tells
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md ("inline-header vertical lists")
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#19-bold-as-decoration
   notes: 'Soft tell in slop-detect (listed, does not fail the gate). slop-tells.md: "Formatting doing the work thinking should do".'
   merged_from:
   - assistants:bold-lead-in-bullets
+  - humanizer:bold-decoration
 - id: middle-dot-fact-line
   name: Middle-dot fact lines
   category: formatting-punctuation
@@ -9575,11 +9635,13 @@ tells:
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 4)
   - BM:skills/social-content-studio/references/alexey-style.md#banned-phrases
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md (Kobak et al.)
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#12-overused-ai-words
   conflicts:
   - '[assistants:ai-style-vocabulary] TWA substack-writing-style "Vocabulary" lists "landscape"-free but uses "highlight"-type verbs; style-curation bans "highlight" and "key", which the archive does not police. "harness" is banned in newsletter-editor (as a verb) but "harness" is a core noun in the TWA archive vocabulary ("harness, orchestrator, subagent").'
   notes: 'Per-source lists. TWA style-curation (2026-05-16): delve, crucial, pivotal, testament, underscore (verb), vibrant, intricate, garner, bolster, foster, showcase, enhance, emphasize, highlight, leverage (verb), multifaceted, realm, captivating, elevate, boasts (meaning "has"), key (overused adjective). BM post checklist rule 4 (2026-12-02, t77u): delve, crucial, pivotal, vibrant, leverage, showcase, enhance, elevate, robust, seamless, unlock, empower, navigate, game-changer, landscape, tapestry, paradigm, supercharge, multifaceted, realm, foster, bolster, intricate. slop-tells.md: leverage only as a verb, navigate only metaphorical. BM deslop.md: "Single words and em dashes are weak signals on their own. Readers notice structure... Fix those first." Literature notes: "the list changes with each model release." CONFLICT: TWA substack-writing-style "Vocabulary" lists "landscape"-free but uses "highlight"-type verbs; style-curation bans "highlight" and "key", which the archive does not police. "harness" is banned in newsletter-editor (as a verb) but "harness" is a core noun in the TWA archive vocabulary ("harness, orchestrator, subagent").'
   merged_from:
   - assistants:ai-style-vocabulary
+  - humanizer:ai-words
   related:
   - delve
   - crucial
@@ -9685,8 +9747,10 @@ tells:
   - TWA:process/style-curation.md#voice
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 5)
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md (Wikipedia guide)
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#18-avoiding-is-are-and-has
   merged_from:
   - assistants:copula-avoidance
+  - humanizer:copula-avoidance
   related:
   - serves-as
   - stands-as
@@ -9707,9 +9771,11 @@ tells:
   source:
   - TWA:process/style-curation.md#sentence-structure
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#13-inflated-significance
   notes: Newsletter-editor equivalent - "Do not make ordinary work sound more important, innovative, or conclusive than it is."
   merged_from:
   - assistants:significance-puffery
+  - humanizer:inflated-significance
   related:
   - pivotal
   - marks-a-pivotal-moment
@@ -9731,9 +9797,11 @@ tells:
   source:
   - TWA:process/style-curation.md
   - TWA:process/style-polished.md#voice-and-tone
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#16-sales-language
   notes: 'style-polished: CTAs like "subscribe" or "follow along" are fine because these articles are marketing content.'
   merged_from:
   - assistants:promotional-language
+  - humanizer:sales-language
   related:
   - now-for-the-fun-part
   - diverse-array
@@ -9853,9 +9921,11 @@ tells:
   source:
   - TWA:articles/interviews/prompts/slop-tells.md#structural-tells
   - TWA:skills/shoot-the-article/references/voice.md#concreteness-everywhere
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#9-stacked-qualifiers
   notes: 'Direction differs by source: BM email-rules "No hypothetical hedging"; BM post checklist keeps "his qualifiers: probably, I think, at first, sometimes"; TWA style-polished prefers "\"may need\"" over "need" as "less presumptuous"; BM social cost posts (t150u) "Do not hedge the figures with \"about\"" while TWA praises "about 20 to 30 minutes". Measured: hedge words barely separate human and LLM text (|r| < 0.13).'
   merged_from:
   - assistants:hedge-stacking
+  - humanizer:stacked-qualifiers
 - id: epigram-tail
   name: Epigram tails and slogan closes
   category: rhetorical-pattern
@@ -9874,8 +9944,10 @@ tells:
   detect: llm-prompt
   source:
   - TWA:skills/shoot-the-article/references/voice.md#epigram-tails-and-slogan-closes
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#2-one-line-closers-and-dramatic-fragments
   merged_from:
   - assistants:epigram-tail
+  - humanizer:one-line-closers
 - id: trailing-word-emphasis
   name: Trailing comma plus single word for emphasis
   category: rhetorical-pattern
@@ -10162,8 +10234,10 @@ tells:
   - TWA:process/style-curation.md#sentence-structure
   - BM:context/research/human-copy-experiments-2026-11/literature-notes.md
   - BM:skills/human-copy/SKILL.md
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#17-borrowed-authority
   merged_from:
   - assistants:borrowed-authority
+  - humanizer:borrowed-authority
 - id: diluted-point
   name: One point diluted into five / survey sections
   category: content-fabrication
@@ -10243,9 +10317,11 @@ tells:
   - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 18)
   - BM:skills/newsletter-editor/references/alexey-style.md#remove-internal-process
   - BM:skills/newsletter-editor/references/critique-style.md#bridging--scaffolding-paragraphs-between-sections
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#25-writing-about-the-document-instead-of-its-subject
   notes: 'Measured: meta sentences added 0.18 to their chunk (E51); moving them only shifted the problem (E52). The post meta sentence "scored among the top triggers".'
   merged_from:
   - assistants:meta-about-the-text
+  - humanizer:about-the-document
 - id: operator-meta
   name: Operator meta in outgoing mail
   category: framing-meta
@@ -10510,8 +10586,10 @@ tells:
   source:
   - TWA:skills/shoot-the-article/references/voice.md#aphoristic-headings
   - BM:skills/marketing/references/deslop.md
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#20-decorative-headings
   merged_from:
   - assistants:aphoristic-heading
+  - humanizer:decorative-headings
 - id: clever-titles
   name: Clever, contrast or formula titles
   category: structure-headings
@@ -10626,9 +10704,11 @@ tells:
   source:
   - BM:skills/email-rules/references/drafting-and-style.md
   - BM:skills/alexey-standing-corrections/references/wording-email-telegram.md (Email §13)
+  - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#26-re-explaining-what-the-reader-knows
   notes: t3115u, t3116u, t817u-t819u, t1710u ("don't reply with just thanks it's pointless").
   merged_from:
   - assistants:unrequested-content-in-reply
+  - humanizer:wrong-reader
 - id: placeholder-tokens
   name: Template placeholders left in text
   category: content-fabrication
@@ -10743,3 +10823,425 @@ tells:
   pattern: '\bhow I turned (that|this|the|a|my) \w+ into\b'
   source:
     - Alexey, 2026-12-11, highlighter review and before/after page ("this wasn't removed too")
+
+- id: clipped-negative-tail
+  name: Clipped negative tail (", no guessing")
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:not-x-but-y
+  description: A short "no X" tail bolted onto a claim to imply a contrast no one raised. Say what the reader gets instead.
+  bad:
+    - "The options come from the selected item, no guessing."
+  good:
+    - "The options come from the selected item, so the user does not have to guess."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i),\s+no (guessing|guesswork|fuss|hassle|surprises|magic|drama|setup|boilerplate|config(uration)?)\s*[.!]'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#1-not-x-but-y
+  notes: humanizer §1 variant, acts on one sighting. Related to anaphoric-no (verbless "No X, no Y").
+  related:
+    - negative-parallelism-its-not-x-its-y
+    - anaphoric-no
+
+- id: pause-command-closer
+  name: '"Let that sink in" / "Read that again"'
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:one-line-closers
+  description: A closer that tells the reader to pause on a claim instead of adding to it.
+  bad:
+    - "Let that sink in."
+    - "Read that again."
+    - "That distinction matters."
+    - "That is the real win."
+  good:
+    - "(Cut the line; keep the claim before it.)"
+  detect: regex
+  pattern: '(?i)\b(let that sink in|read that again|that distinction matters|that is the real win|that''s the real win)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#2-one-line-closers-and-dramatic-fragments
+  related:
+    - redundant-recap
+
+- id: dotted-word-emphasis
+  name: Periods between words or one word in caps for emphasis
+  category: formatting-punctuation
+  kind: formatting
+  scope:
+    - all
+  merged_from:
+    - humanizer:one-line-closers
+  description: Emphasis by typography instead of content, one word in ALL CAPS or periods between words (every. single. day.).
+  bad:
+    - "every. single. day."
+  good: []
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '\b[a-z]+\. [a-z]+\. [a-z]+\.'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#2-one-line-closers-and-dramatic-fragments
+  notes: The regex covers the dotted form only (lowercase after a period). ALL CAPS needs the llm-prompt pass, since acronyms are caps too. Conflicts with Alexey's own "ALL CAPS for emphasis (sparingly)" good example on the bold tell.
+  related:
+    - fragment-for-emphasis
+
+- id: abstract-of-metaphor
+  name: '"The language of trust" sayings'
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:sayings-that-sound-deep
+  description: An ordinary point dressed as an aphorism ("X is the language of Y", "X becomes a trap", "X is not a tool but a mirror"). Replace the saying with the specific claim.
+  bad:
+    - "Symmetry is the language of trust. Efficiency becomes a trap when teams forget the human layer."
+  good:
+    - "Symmetric layouts often feel more predictable to users. Teams can over-optimize workflows and miss how people use them."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i)\b(is|are) the (language|currency|architecture|grammar|physics|operating system) of\b|\bbecomes? a trap\b|\bnot a tool but a mirror\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#3-sayings-that-sound-deep
+  related:
+    - mirrored-aphorism-pair
+    - stock-phrases
+
+- id: staged-candor-opener
+  name: Staged candor opener ("Honestly?", "Real talk")
+  category: framing-meta
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:staged-run-up
+  description: A standalone opener that stages a moment of candor before a routine claim. "Honestly" or "look" inside a casual sentence is ordinary; the tell is the opener.
+  bad:
+    - "Is it worth the price? Honestly? It depends on how often you'll use it."
+  good:
+    - "Whether it's worth the price depends on how often you'll use it."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?m)(^|[.!?]\s+)(Honestly\?|Real talk[,:.]|Let''s be honest[,:.]|The thing is[,:]|Look, |Heads up[,:]|Quick note[,:])'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#4-staged-run-up-before-the-point
+  related:
+    - throat-clearing-announcement
+    - honestly
+
+- id: the-part-placeholder
+  name: '"The part" in place of a named thing'
+  category: framing-meta
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:staged-run-up
+  description: '"The hard part is X", "the new part is that", "the part worth sharing" stages X or points at something the text never names. Name the thing or state X directly. Leave a literal part alone (one part of a multipart upload).'
+  bad:
+    - "Sharing one build folder nearly works. This post is about the part that doesn't. The slow part is the dependencies."
+  good:
+    - "Sharing one build folder saves space, but one checkout can end up running another checkout's code. Most of the build time goes to the dependencies."
+  detect: llm-prompt
+  pattern: '(?i)\bthe (\w+ )?part (that (matters|doesn''t|does)|worth \w+|is( that)?)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#4-staged-run-up-before-the-point
+  notes: The pattern is a candidate filter for the llm pass, not a reliable regex.
+  related:
+    - the-hardest-part
+
+- id: arguing-with-no-one
+  name: Arguing with no one (unraised objections, fake alternatives)
+  category: rhetorical-pattern
+  kind: sentence-pattern
+  scope:
+    - all
+  merged_from:
+    - humanizer:arguing-with-no-one
+  description: The text answers an objection or rejects an option that appears nowhere else, usually a leftover from an earlier draft. Remove the defense; if it holds a real claim, state it. Keep an objection the text attributes or answers in full, and an option a reader would actually weigh.
+  bad:
+    - "This isn't mainly about prompt length, and I'm not arguing that documentation doesn't matter. You could categorize the problem another way, but the issue is whether the agent can use the instruction when it acts."
+    - "Session tokens are rotated every 24 hours. A tempting approach would be to rotate them by restarting the auth service on a cron job, but that would drop every active session. Rotation happens in place, and clients refresh transparently."
+  good:
+    - "The issue is whether the agent can use the instruction when it acts."
+    - "Session tokens rotate in place every 24 hours, and clients refresh transparently."
+  detect:
+    - llm-prompt
+    - regex
+  pattern: '(?i)\b(I''m not (saying|arguing)|don''t get me wrong|this is not to say|this isn''t (mainly )?about|a tempting approach would be|one might be tempted to|an obvious approach would be|it would be easy to just|some might say)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#5-arguing-with-no-one
+  notes: Several unrelated rejections in a row are a stronger sign than one.
+  related:
+    - i-want-to-be-clear
+    - internal-positioning
+
+- id: predicative-hyphenated-compound
+  name: Hyphenated compound after the noun ("is well-documented")
+  category: formatting-punctuation
+  kind: formatting
+  scope:
+    - all
+  merged_from:
+    - humanizer:hyphenated-pairs
+  description: A compound modifier keeps its hyphen after the noun. Keep the hyphen before a noun (a high-quality report) and drop it after (the report is high quality). Words the dictionary always hyphenates (third-party, cross-functional) keep it. Weak alone.
+  bad:
+    - "The report is high-quality, the process is well-documented, and the plan is long-term."
+  good:
+    - "The report is high quality, the process is well documented, and the plan is long term."
+  detect: regex
+  pattern: '(?i)\b(is|are|was|were|be|been|being|seems?|looks?|feels?|stays?|remains?)\s+(high-quality|well-\w+|long-term|short-term|real-time|client-facing|user-facing|low-cost|high-level|low-level|large-scale|open-ended)\b(?=\s*[.,;:!?)]|\s+(and|or|but)\b|\s*$)'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#10-hyphenated-pairs-everywhere
+
+- id: humanizer-ai-words
+  name: AI words missing from the stylint list (humanizer §12)
+  category: vocabulary
+  kind: word
+  scope:
+    - all
+  merged_from:
+    - humanizer:ai-words
+  description: Words models use far more often than people do, especially in clusters, that our banned lists did not have yet. The rest of humanizer's list (additionally, bolstered, crucial, deep dive, delve, enhance, garner, intricate, landscape, pivotal, robust, showcase, tapestry, testament, vibrant) is already covered by banned-word and ai-style-vocabulary.
+  bad:
+    - "An enduring testament to Italian colonial influence is the widespread adoption of pasta in the local culinary landscape"
+  good:
+    - "Pasta dishes, introduced during Italian colonization, remain common, especially in the south."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i)\b(align(s|ed|ing)? with|enduring|interplay|meticulous(ly)?|quietly|underscor(e|es|ed|ing)|valuable|highlight(s|ed|ing)? (the|how|that|its|their|a)|intricacies)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#12-overused-ai-words
+  notes: '"key" (adjective), "gate/gated/gating" (figurative) and "robust" (figurative) need the llm pass to keep technical uses. "highlight" only as a verb, so the regex requires a following object word.'
+  related:
+    - ai-style-vocabulary
+    - banned-word
+
+- id: stock-outlook-ending
+  name: Stock outlook ending ("the future looks bright")
+  category: hype-register
+  kind: paragraph-pattern
+  scope:
+    - all
+  merged_from:
+    - humanizer:inflated-significance
+  description: A closing paragraph or stock "Challenges and Legacy" / "Future Outlook" section that promises a future or says the subject thrives despite challenges. End on the last concrete fact, or on real plans if the source states them.
+  bad:
+    - "The future looks bright for the company. Exciting times lie ahead as they continue their journey toward excellence."
+    - "Despite these challenges, with its strategic location and ongoing initiatives, Korattur continues to thrive as an integral part of Chennai's growth."
+  good:
+    - "(Cut the paragraph. End on the last concrete fact.)"
+    - "Korattur has recurring traffic congestion and water shortages."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i)\b(the future looks bright|exciting times (lie )?ahead|a step in the right direction|despite these challenges|continues to thrive|setting the stage for|lasting legacy|indelible mark|future outlook|challenges and legacy)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#13-inflated-significance
+  related:
+    - significance-puffery
+    - manufactured-ending
+
+- id: vague-association
+  name: Vague connection ("associated with", "tied to")
+  category: sentence-construction
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:vague-association
+  description: The text says two things are connected without saying how. "He was associated with the leadership of ExampleCorp" hides whether he was the CEO, a board member, or a consultant. Name the relationship; if you do not know it, keep the vague wording.
+  bad:
+    - "He is associated with the Rajhans Orchestra, which he founded and conducts. The concerts were organised in connection with the celebrations of Pakistan's 50th anniversary."
+  good:
+    - "He founded and conducts the Rajhans Orchestra. The concerts were part of the celebrations of Pakistan's 50th anniversary."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i)\b(associated with|in association with|in connection with|connected to|linked to|tied to)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#14-vague-connection-or-association
+  notes: The regex flags candidates; technical uses ("linked to the library", "tied to the account") are fine, so the llm pass decides.
+
+- id: brochure-place-language
+  name: Brochure words for places and organizations
+  category: hype-register
+  kind: phrase
+  scope:
+    - pages
+    - articles
+  merged_from:
+    - humanizer:sales-language
+  description: The text reads like an advertisement for a place, culture, product or organization. State what the thing is.
+  bad:
+    - "Nestled within the breathtaking region of Gonder in Ethiopia, Alamata Raya Kobo stands as a vibrant town with a rich cultural heritage and stunning natural beauty."
+  good:
+    - "Alamata Raya Kobo is a town in the Gonder region of Ethiopia."
+  detect: regex
+  pattern: '(?i)\b(nestled|in the heart of|breathtaking|must-visit|stunning|renowned|groundbreaking|natural beauty|rich (cultural )?(heritage|history)|exemplif(y|ies))\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#16-sales-language
+  related:
+    - promotional-language
+    - hype-words
+
+- id: prestige-outlet-list
+  name: Prestige outlet list and follower counts
+  category: content-fabrication
+  kind: content
+  scope:
+    - pages
+    - articles
+  merged_from:
+    - humanizer:borrowed-authority
+  description: A list of prestige outlets or a follower count props up a person instead of saying what they said or did. Name one real source and its claim, or cut the list.
+  bad:
+    - "Her views have been cited in The New York Times, BBC, Financial Times, and The Hindu. She maintains an active social media presence with over 500,000 followers."
+  good:
+    - "In a 2024 New York Times interview, she argued that AI regulation should focus on outcomes rather than methods."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i)\b(active social media presence|over [\d,.]+k? followers|(cited|featured|profiled) in (the )?[A-Z]?\w+( \w+)?, |independent coverage|several publications)\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#17-borrowed-authority
+  related:
+    - borrowed-authority
+
+- id: duplicate-title-heading
+  name: Top heading repeats the title
+  category: structure-headings
+  kind: structure
+  scope:
+    - pages
+    - articles
+  merged_from:
+    - humanizer:decorative-headings
+  description: The document opens with a top-level heading that repeats its own title. Let the title stand once.
+  bad: []
+  good: []
+  detect: manual
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#20-decorative-headings
+  related:
+    - title-case-headings
+
+- id: chatbot-residue
+  name: Chatbot residue ("I hope this helps", "Great question!")
+  category: framing-meta
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - humanizer:chatbot-residue
+  description: A chatbot's greeting, praise, offer, or closing left in text that should stand on its own. The clearest tell and the easiest to miss when it wraps real content. Remove the wrapper and keep the content. Salutations, sign-offs and a plain "let me know" in a message predate chatbots.
+  bad:
+    - "Great question! Here is an overview of the French Revolution. It began in 1789 when a financial crisis and food shortages led to widespread unrest. I hope this helps! Let me know if you'd like me to expand on any section."
+  good:
+    - "The French Revolution began in 1789 when a financial crisis and food shortages led to widespread unrest."
+  detect: regex
+  pattern: '(?i)\b(I hope this helps|great question|you''re absolutely right|would you like me to|want me to [a-z]+ [^.?]*\?|should I continue|let me know if you''d like me to|here is an overview of)\b|(^|[.!?]\s+)(Certainly!|Of course!)'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#22-chatbot-residue
+  related:
+    - email-greeting-signoff-fluff
+
+- id: knowledge-limit-disclaimer
+  name: Knowledge-limit disclaimer and gap-filling guess
+  category: content-fabrication
+  kind: content
+  scope:
+    - pages
+    - articles
+  merged_from:
+    - humanizer:knowledge-limit
+  description: The text mentions where the model's knowledge ends, or admits it found no source and fills the gap with a plausible guess. State what the source does not show, or cut the sentence.
+  bad:
+    - "While specific details about the company's founding are not extensively documented in readily available sources, it appears to have been established sometime in the 1990s."
+    - "Information about her early life is not publicly available, suggesting she maintains a low profile. She likely grew up in a middle-class household, which shaped her later interest in education reform."
+  good:
+    - "The sources do not give the company's founding date. (Or cut the sentence.)"
+    - "The sources say nothing about her early life. (Or omit the section.)"
+  detect: regex
+  pattern: '(?i)\b(as of my (last|latest) (training|knowledge)|up to my last training|while specific details are limited|based on (the )?available information|not (publicly available|widely (documented|disclosed)|extensively documented)|in (the )?readily available sources|maintains a low profile|keeps (his|her|their) personal (details|life) private|it is believed that|likely (grew up|studied|began))\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#23-knowledge-limit-disclaimers-and-guesses
+  related:
+    - invented-facts
+
+- id: heading-echo-sentence
+  name: First sentence repeats the heading
+  category: structure-headings
+  kind: structure
+  scope:
+    - pages
+    - articles
+  merged_from:
+    - humanizer:heading-repeated
+  description: A heading is followed by a one-line paragraph that restates it before the real content begins. Remove the repeated sentence.
+  bad:
+    - "## Performance\n\nSpeed matters.\n\nWhen users hit a slow page, they leave."
+  good:
+    - "## Performance\n\nWhen users hit a slow page, they leave."
+  detect: llm-prompt
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#24-a-heading-repeated-in-the-first-sentence
+  related:
+    - thin-section
+    - redundant-recap
+
+- id: change-narration
+  name: Narrating what the text or code replaced
+  category: framing-meta
+  kind: sentence-pattern
+  scope:
+    - pages
+    - articles
+  merged_from:
+    - humanizer:about-the-document
+  description: Prose says what a function, section or page replaced instead of what it does now. Mention a previous version only in change logs, release notes and migration guides.
+  bad:
+    - "This function was added to replace the previous approach of iterating through all items, which caused O(n²) performance."
+  good:
+    - "This function uses a hash map for O(1) lookups, avoiding the O(n²) cost of iterating through every item."
+  detect:
+    - regex
+    - llm-prompt
+  pattern: '(?i)\b(was|were|has been|have been) (added|introduced|created|written) to replace\b|\breplaces the (previous|old|earlier)\b|\bthe previous approach\b'
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#25-writing-about-the-document-instead-of-its-subject
+  related:
+    - meta-about-the-text
+    - internal-process-leak
+
+- id: reply-rebuilds-context
+  name: Reply re-explains what the reader knows
+  category: content-fabrication
+  kind: paragraph-pattern
+  scope:
+    - emails
+    - posts
+  merged_from:
+    - humanizer:wrong-reader
+  description: A reply restates the problem, walks through the diagnosis and lays out the evidence before the decision, though the reader already has the background. Lead with the decision; keep only the reasoning that would change whether the reader agrees.
+  bad:
+    - "Yeah, you're right, this works around the issue rather than fixing it. The real fix is in `MergeService`: when we move a child under a new parent, it should update `pipeline_id` along with `parent_id`."
+  good:
+    - "Agreed, this is a workaround. I'd rather keep this PR account-specific and open a separate ticket for the `MergeService` fix and the backfill."
+  detect: llm-prompt
+  source:
+    - https://github.com/blader/humanizer/blob/a32f244/SKILL.md#26-re-explaining-what-the-reader-knows
+  notes: Act only when the surrounding conversation is visible or the text is clearly a reply. "posts" covers comment replies.
+  related:
+    - unrequested-content-in-reply

@@ -44,7 +44,9 @@ def merge(src, fixed, dst):
         texts, finals, hl, pos = [], [], [], 0
         for w in ws:
             for h in w.get("highlights", []):
-                hl.append({**h, "start": h["start"] + pos, "end": h["end"] + pos})
+                hl.append({**h, "start": h["start"] + pos, "end": h["end"] + pos,
+                           **({"sent_span": [x + pos for x in h["sent_span"]]} if h.get("sent_span") else {}),
+                           **({"del": [x + pos for x in h["del"]]} if h.get("del") else {})})
             texts.append(w["text"])
             finals.append(w["final_text"])
             pos += len(w["text"]) + 2

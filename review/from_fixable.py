@@ -27,7 +27,9 @@ def main(src, name, *flags):
                 {"name": "after", "text": r["final_text"], "score": r.get("score_after"), "words": []},
             ],
             "meta": {"changed": r["final_text"] != r["text"], "channel": r.get("channel"),
-                     "fixes": [{"text": h["text"], "fix": h.get("fix"), "gain": h.get("gain"),
+                     # fix is the whole rewritten sentence ('' deletes it); sentence is the original
+                     "fixes": [{"text": h["text"], "sentence": h.get("sentence"), "fix": h.get("fix"),
+                                "kind": h.get("kind"), "gain": h.get("gain"),
                                 "granularity": h.get("granularity"), "applied": h.get("applied")} for h in hl]},
         })
     out.sort(key=lambda x: -(x["versions"][0]["score"] or 0))

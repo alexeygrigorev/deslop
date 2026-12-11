@@ -161,12 +161,19 @@ function renderPost(d, L) {
     </div>`).join("")}</div>${fixList(d.meta)}`;
 }
 
+// fixes replace whole sentences: show the original sentence with the highlighted phrase marked
+function oldSentence(f) {
+  const s = f.sentence || "", t = f.text || "", i = t ? s.indexOf(t) : -1;
+  if (!s || i < 0) return esc(t || s);
+  return esc(s.slice(0, i)) + "<mark>" + esc(t) + "</mark>" + esc(s.slice(i + t.length));
+}
+
 // fixable.py sets: each highlighted span with the fix it proposes and the measured score gain
 function fixList(m) {
   const fx = (m && m.fixes) || [];
   if (!fx.length) return "";
   return `<div class="fixes"><h2>Proposed fixes (${fx.length})</h2><ol>${fx.map(f =>
-    `<li><span class="old">${esc(f.text || "")}</span> → <span class="new">${esc(f.fix || "(delete)")}</span>
+    `<li><span class="old">${oldSentence(f)}</span> → <span class="new">${esc(f.fix || "(delete)")}</span>
      <span class="chip">${esc(f.granularity || "")}</span><span class="chip">-${fmt(f.gain)}</span>${f.applied ? "" : `<span class="chip">not applied</span>`}</li>`
   ).join("")}</ol></div>`;
 }

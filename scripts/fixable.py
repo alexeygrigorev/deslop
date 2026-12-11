@@ -7,10 +7,15 @@
    "Time: 17:00 CET (11:00 AM ET)") are skipped.
 2. Prefilter: delete each sentence and rescore the document (GPU scorer); units are taken from the
    sentences with the biggest drop.
-3. Gain by replacement: for each unit sample K rewrites IN CONTEXT (the model sees the passage with the
-   unit marked and returns only its replacement) plus deletion where it is grammatical; rescore the full
-   document with each variant; gain = base - best variant that keeps the facts
-   (common.fact_keep(unit, fix) >= 0.8; a unit with facts is never deleted).
+3. Gain by replacement: for each unit sample K rewrites IN CONTEXT (the model sees the passage and the
+   unit's sentence with the unit marked, and returns the WHOLE sentence with the unit rewritten) plus
+   deletion where it is grammatical; every edit replaces the whole sentence, never a mid-sentence span (the
+   highlight still shows the unit). Each candidate must keep the facts (common.fact_keep >= 0.8), not be
+   cosmetic, and pass the fluency gate: no new doubled word, no truncated sentence, mean per-token
+   log-likelihood under the LM (completions echo+logprobs) of the sentence and of the text after it not
+   lower than the original's by more than --lm-tol, and an LLM judge says it keeps the meaning. Every
+   rejection is logged with its gate in OUT.rejects.jsonl. Rescore the full document with each surviving
+   variant; gain = base - best variant.
 4. Units with gain >= MIN_GAIN are highlights {start, end, text, granularity, gain, fix}. The reported set
    is the best non-overlapping one (by gain; a contained unit replaces a longer one when it keeps >= 80%
    of the gain). Then the top fixes are applied greedily (each step picks the fix that lowers the current
@@ -20,11 +25,12 @@
 
 Usage (pgx1, image deslop-fixable = deslop-slopgpu + spaCy, with --network=host):
   python fixable.py IN.jsonl OUT.jsonl --url http://localhost:8004/v1 --model deslop-dpo-r1 \
-      [--field text] [--limit N] [--ids a,b] [--gold ../data_gold/alexey_marks.jsonl]
+      [--field text] [--limit N] [--ids a,b] [--gold ../data_gold/alexey_marks.jsonl] [--prompt humanizer]
 """
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import re
 import sys
@@ -52,11 +58,44 @@ TRAIL_DROP = {"PUNCT", "SPACE", "CCONJ", "SCONJ", "DET", "ADP", "PART", "SYM", "
 CLAUSE_DEPS = {"advcl", "relcl", "ccomp", "acl", "xcomp", "conj", "csubj", "pcomp", "parataxis"}
 DELETABLE_DEPS = {"advcl", "relcl", "acl", "advmod", "npadvmod", "appos", "prep", "parataxis"}
 
-SYSTEM = """You fix AI-sounding phrasing in one marked span of a text by Alexey Grigorev, a software engineer who runs DataTalks.Club and writes casually for practitioners.
-The user gives a passage with one span marked as [[...]]. Rewrite only that span the way Alexey would say it to a colleague: short common words, contractions, concrete verbs, a little informal. Never make it more formal or more abstract. Avoid hype, marketing words, em dashes, dramatic setups and polished storytelling.
-Keep every fact, name and number from the span. Do not add facts.
-The replacement must fit grammatically back into the sentence in place of the span.
-Return only the replacement text for the span, without brackets, quotes or explanations."""
+SYSTEM = """You fix AI-sounding phrasing in one sentence of a text by Alexey Grigorev, a software engineer who runs DataTalks.Club and writes casually for practitioners.
+The user gives a passage and one sentence from it with a span marked as [[...]]. Rewrite the marked span the way Alexey would say it to a colleague: short common words, contractions, concrete verbs, a little informal. Never make it more formal or more abstract. Avoid hype, marketing words, em dashes, dramatic setups and polished storytelling.
+The marked span must read differently. Keep the rest of the sentence as it is; change a word outside the span only when the sentence needs it to stay grammatical. Keep every fact, name and number and who does what. Do not add facts.
+Return the whole rewritten sentence: one complete, grammatical sentence with the same meaning, ending with the same punctuation as the original. No brackets, quotes or explanations."""
+
+# --prompt humanizer: the same task and output contract, plus the pattern list and rewrite rules of
+# blader/humanizer SKILL.md v4.0.0 (commit a32f244), condensed to what applies to one span.
+# humanizer is MIT licensed: Copyright (c) 2025 Siqi Chen. Permission is hereby granted, free of charge,
+# to any person obtaining a copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation the rights to use, copy,
+# modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+# persons to whom the Software is furnished to do so, subject to the following conditions: The above
+# copyright notice and this permission notice shall be included in all copies or substantial portions
+# of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+HUMANIZER_RULES = """
+A language model makes the choice that fits the widest range of readers; a person chooses for one reader and one subject. Fix the span if it shows one of these patterns (strongest first). State the point directly instead of patching words.
+1. Not X but Y: "not just/only/merely X, but Y", "it's not X, it's Y", "X rather than Y", a clipped negative tail (", no guessing"). The negative half names something no one claimed. State the positive point; keep a contrast only when both halves carry information.
+2. One-line closers and dramatic fragments: "That is the real win.", "That distinction matters.", "Let that sink in.", a sentence that names what an example just showed, a row of fragments ("No aesthetic prior. No nostalgia."), a closing "Overall"/"Ultimately" verdict. Cut it if it repeats; merge fragments into one specific claim.
+3. Sayings that sound deep: the real question is, at its core, what really matters, fundamentally, the heart of the matter, X is the Y of Z, X becomes a trap, the language/currency/architecture of. Replace with the specific claim.
+4. Staged run-up: let's dive in, here's what you need to know, heads up, Honestly?, Look, Here's the thing, Let's be honest, Real talk; "the hard part is", "the part that matters". Remove the run-up and name the thing.
+5. Arguing with no one: This isn't about, I'm not saying, To be clear, Don't get me wrong, A tempting approach would be, You might think... but. Remove the defense; keep a real claim.
+6. Forced triads: three items to sound complete. Keep only distinct ideas.
+7. Repeated sentence openings with the same subject: merge or begin with the action.
+8. Dashes: no em or en dashes; use a period, comma, colon or parentheses.
+9. Stacked qualifiers: could potentially, might arguably, it's also possible. Keep one qualifier only if the meaning needs it.
+10. Hyphenated pair after the noun ("the process is well-documented"): drop the hyphen.
+11. Passive voice or missing subject: name who acts.
+12. AI words: additionally, align with, bolstered, crucial, deep dive, delve, enduring, enhance, garner, gate (figurative), highlight (verb), interplay, intricate, key (adjective), landscape, meticulous, pivotal, quietly, robust (figurative), showcase, tapestry, testament, underscore, valuable, vibrant.
+13. Inflated significance: a pivotal moment, plays a key role, reflects a broader, lasting legacy, setting the stage for, evolving landscape, the future looks bright, a step in the right direction. Keep the fact, drop the significance.
+14. Vague connection: associated with, in connection with, linked to, tied to. Name the relationship if the passage says it.
+15. Shallow -ing phrases bolted on: highlighting, underscoring, ensuring, reflecting, symbolizing, contributing to, fostering, showcasing.
+16. Sales language: rich, profound, commitment to, nestled, in the heart of, groundbreaking, renowned, diverse array, breathtaking, stunning.
+17. Borrowed authority: experts argue, observers have cited, industry reports.
+18. Avoiding is/are/has: serves as, stands as, functions as, represents, boasts, features, offers. Use is, are, has.
+22. Chatbot residue: I hope this helps, Great question, Certainly, let me know, here is a. Remove the wrapper, keep the content.
+25. Writing about the text instead of its subject: what it replaced, how it was compiled, "the table below compares".
+Keep what carries the writer's voice: specific odd details, mixed feelings, asides, slang, first-person choices. Leave informal text, quotes, titles and names alone. Every fact, name, number, date and claim stays."""
+SYSTEMS = {"default": SYSTEM, "humanizer": SYSTEM + "\n" + HUMANIZER_RULES}
 
 
 # ---------------------------------------------------------------- units
@@ -151,7 +190,7 @@ class Units:
             if key in units and GRAN.index(units[key]["granularity"]) <= GRAN.index(gran):
                 return
             u = {"start": s, "end": e, "text": text[s:e], "granularity": gran, "sent": sid,
-                 "del": None}
+                 "sent_span": sents[sid], "del": None}
             if dels:
                 ds, de = dels
                 u["del"] = (off + ds, off + de)
@@ -255,22 +294,46 @@ class Units:
 
 
 # ---------------------------------------------------------------- rewriting
+#
+# Every applied edit replaces a whole sentence (a phrase-level highlight still shows its phrase). Splicing a
+# rewritten span back mid-sentence corrupted 89/154 pipeline posts (2026-12-11 blind judge): the model echoes
+# words next to the span ("creates [[an endpoint ...]]" -> "creates creates an endpoint") and the join breaks
+# ("and [[can reuse it]]" -> "and to reuse it"). So the model returns the full sentence, and every candidate
+# passes the fluency gate (doubled words, truncation, LM likelihood, meaning judge) before it is scored.
 
-def call_llm(url, model, user, n, temperature=1.0):
-    body = {"model": model, "n": n, "temperature": temperature, "min_p": 0.05, "max_tokens": 160,
-            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
-            "chat_template_kwargs": {"enable_thinking": False}}
-    req = urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"})
+DOUBLED_RE = re.compile(r"\b(\w+)\s+\1\b", re.I)
+TERMINAL = ".!?"
+# words a complete sentence does not end on (prepositions can: "as new data comes in.")
+DANGLING = {"and", "or", "but", "nor", "the", "a", "an", "of", "than", "because", "very", "your", "our", "my",
+            "their", "its", "his", "her", "whose", "which", "under", "into", "onto", "during", "between", "among",
+            "via", "toward", "towards"}
+LM_TOL = 0.35      # max drop of mean per-token log-likelihood (nats) of the sentence and of the text after it
+LM_PREFIX = 1500   # chars of preceding text given as context to the LM check
+LM_SUFFIX = 300    # chars after the sentence (same paragraph) whose likelihood must not drop either
+
+JUDGE = """You check an edit to a post. Answer YES only if the edited text keeps the original's meaning: the same facts, names, numbers, dates and claims, the same person doing the same thing (he/we/you), the same strength (can/must, some/all, will/might), nothing that matters dropped and nothing added. Wording and tone may change. Otherwise answer NO. Reply with YES or NO only."""
+
+
+def _post(url, path, body, timeout=300):
+    req = urllib.request.Request(url + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    err = None
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=300) as r:
-                return [c["message"]["content"] or "" for c in json.load(r)["choices"]]
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r)
         except Exception as ex:  # noqa: BLE001
             err = ex
             time.sleep(2 * (attempt + 1))
     print(f"llm failed: {err}", file=sys.stderr)
-    return []
+    return None
+
+
+def call_llm(url, model, user, n, temperature=1.0, system=None, max_tokens=256):
+    body = {"model": model, "n": n, "temperature": temperature, "min_p": 0.05, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system or SYSTEM}, {"role": "user", "content": user}],
+            "chat_template_kwargs": {"enable_thinking": False}}
+    out = _post(url, "/chat/completions", body)
+    return [c["message"]["content"] or "" for c in out["choices"]] if out else []
 
 
 def context(text, sents, u):
@@ -289,41 +352,218 @@ def ngrams(ws, n=3):
     return {tuple(ws[i:i + n]) for i in range(len(ws) - n + 1)}
 
 
+def sentence_of(text, u):
+    s0, e0 = u["sent_span"]
+    return text[s0:e0]
+
+
 def prompt_for(text, sents, u):
     ctx_s, ctx_e = context(text, sents, u)
-    passage = text[ctx_s:u["start"]] + "[[" + u["text"] + "]]" + text[u["end"]:ctx_e]
-    return f"Passage:\n{passage}\n\nSpan to rewrite: {u['text']}"
+    s0, e0 = u["sent_span"]
+    marked = text[s0:u["start"]] + "[[" + u["text"] + "]]" + text[u["end"]:e0]
+    return (f"Passage:\n{text[ctx_s:ctx_e]}\n\nSentence: {marked}\n\n"
+            "Return the whole sentence with the marked span rewritten.")
+
+
+def tidy(t):
+    t = re.sub(r"[ \t]{2,}", " ", t)
+    t = re.sub(r" +([,.;:!?])", r"\1", t)
+    t = re.sub(r"([,;:])\1+", r"\1", t)
+    t = re.sub(r"[,;:]([.!?])", r"\1", t)
+    return t.strip()
 
 
 def clean_fix(u, raw, text, sents):
-    """The replacement for the unit, or None when the output is not a drop-in replacement
-    (echoes the passage, copies the surrounding context, or changes the length too much)."""
+    """(sentence, None) for a usable rewrite of u's sentence, else (None, reason)."""
     r = raw.strip()
-    if "[[" in r or "\n" in r or r.lower().startswith(("passage", "span to", "here is", "here's")):
-        return None
-    for q in ('"', "'", "“", "”", "*"):
+    r = re.sub(r"^(rewritten sentence|rewrite|sentence)\s*:\s*", "", r, flags=re.I)
+    r = r.replace("[[", "").replace("]]", "")  # the model often keeps the span markers
+    if "\n" in r or r.lower().startswith(("passage", "span", "here is", "here's")):
+        return None, "format"
+    for q in ('"', "'", "“", "*"):
         if len(r) > 1 and r.startswith(q) and r.endswith(q if q != "“" else "”"):
             r = r[1:-1].strip()
-    r = r.replace(" — ", ", ").replace("—", ", ").replace(" – ", ", ")
-    orig = u["text"]
-    if not r or words_of(r) == words_of(orig):
-        return None
-    if orig[-1] not in ".!?" and r[-1] in ".!?" and not r.endswith("..."):
-        r = r[:-1].rstrip()
-    if not r:
-        return None
-    if orig[0].islower() and r[0].isupper() and len(r) > 1 and r[1].islower() and r.split()[0] not in ("I", "I'm", "I've", "I'll"):
-        r = r[0].lower() + r[1:]
-    if orig[0].isupper() and r[0].islower():
+    r = tidy(r.replace(" — ", ", ").replace("—", ", ").replace(" – ", ", "))
+    sent = sentence_of(text, u)
+    if not r or words_of(r) == words_of(sent):
+        return None, "unchanged"
+    if sent[0].isupper() and r[0].islower():
         r = r[0].upper() + r[1:]
+    s0, e0 = u["sent_span"]
     ctx_s, ctx_e = context(text, sents, u)
-    outside = ngrams(words_of(text[ctx_s:u["start"]])) | ngrams(words_of(text[u["end"]:ctx_e]))
-    if (ngrams(words_of(r)) & outside) - ngrams(words_of(orig)):
-        return None
-    nw, no = len(words_of(r)), len(words_of(orig))
-    if nw < max(1, 0.4 * no) or nw > 2 * no + 3:
-        return None
+    outside = ngrams(words_of(text[ctx_s:s0])) | ngrams(words_of(text[e0:ctx_e]))
+    if (ngrams(words_of(r)) & outside) - ngrams(words_of(sent)):
+        return None, "copied_context"
+    # the words around the span stay: at most a couple change to keep the sentence grammatical
+    if u["granularity"] != "sentence":
+        pre, post = words_of(text[s0:u["start"]]), words_of(text[u["end"]:e0])
+        rw = words_of(r)
+        sm_pre = difflib.SequenceMatcher(None, pre, rw[:len(pre) + 3], autojunk=False)
+        sm_post = difflib.SequenceMatcher(None, post, rw[-(len(post) + 3):] if post else [], autojunk=False)
+        kept = sum(b.size for b in sm_pre.get_matching_blocks()) + sum(b.size for b in sm_post.get_matching_blocks())
+        if kept < len(pre) + len(post) - 2:
+            return None, "rewrote_outside"
+    return r, None
+
+
+def delete_fix(u, text):
+    """The sentence without the unit's deletion range (sub-sentence deletions); '' for a whole sentence."""
+    if u["granularity"] == "sentence":
+        return ""
+    s0, e0 = u["sent_span"]
+    ds, de = u["del"]
+    r = tidy(text[s0:ds] + text[de:e0])
+    if r and text[s0].isupper() and r[0].islower():
+        r = r[0].upper() + r[1:]
     return r
+
+
+def gate_doubled(old, new):
+    before = {m.lower() for m in DOUBLED_RE.findall(old)}
+    added = [m for m in DOUBLED_RE.findall(new) if m.lower() not in before]
+    return f"doubled:{added[0]}" if added else None
+
+
+def gate_truncated(old, new, u):
+    """A rewrite stays a complete sentence: same terminal punctuation, no dangling last word,
+    and it loses at most the span's words (a whole-sentence rewrite keeps at least half)."""
+    strip = lambda s: s.rstrip(" \"'*_)”’")
+    o, n = strip(old), strip(new)
+    if not n:
+        return "empty"
+    if o and o[-1] in TERMINAL and n[-1] not in TERMINAL:
+        return "no_terminal"
+    nw, ow = words_of(n), words_of(o)
+    if nw and nw[-1] in DANGLING and (not ow or ow[-1] != nw[-1]):
+        return f"dangling:{nw[-1]}"
+    floor = 0.5 * len(ow) if u["granularity"] == "sentence" else len(ow) - len(words_of(u["text"])) - 2
+    if len(nw) < floor:
+        return f"truncated:{len(nw)}/{len(ow)}"
+    return None
+
+
+def lm_score(url, model, prefix, sent, suffix):
+    """(mean log-likelihood per token of sent, of suffix) under the LM, given prefix."""
+    out = _post(url, "/completions", {"model": model, "prompt": prefix + sent + suffix, "max_tokens": 1,
+                                      "echo": True, "logprobs": 0, "temperature": 0})
+    if not out:
+        return None
+    lp = out["choices"][0]["logprobs"]
+    a, b = len(prefix), len(prefix) + len(sent)
+    s_lp, x_lp = [], []
+    for tok, off, v in zip(lp["tokens"], lp["text_offset"], lp["token_logprobs"]):
+        if v is None:
+            continue
+        if off < b and off + len(tok) > a:
+            s_lp.append(v)
+        elif b <= off < b + len(suffix):
+            x_lp.append(v)
+    mean = lambda xs: sum(xs) / len(xs) if xs else 0.0
+    return mean(s_lp), mean(x_lp)
+
+
+def lm_context(text, u):
+    s0, e0 = u["sent_span"]
+    return text[max(0, s0 - LM_PREFIX):s0], text[e0:e0 + LM_SUFFIX].split("\n\n")[0]
+
+
+def judge_meaning(url, model, passage, old, new):
+    if passage is None:  # a deletion: old and new are the passage with and without the sentence
+        user = f"Original text:\n{old}\n\nEdited text:\n{new}\n\nSame meaning and facts? YES or NO."
+    else:
+        user = f"Passage:\n{passage}\n\nOriginal sentence: {old}\nEdited sentence: {new}\n\nSame meaning and facts? YES or NO."
+    out = call_llm(url, model, user, 1, temperature=0.0, system=JUDGE, max_tokens=3)
+    return bool(out) and out[0].strip().upper().startswith("YES")
+
+
+class Gate:
+    """Fluency and meaning gate for candidate sentence edits; every rejection is logged with its reason."""
+
+    def __init__(self, args, pool):
+        self.args, self.pool = args, pool
+        self.counts, self.log, self.lm_cache = {}, [], {}
+
+    def reject(self, doc, u, new, reason, detail=None):
+        key = reason.split(":")[0]
+        self.counts[key] = self.counts.get(key, 0) + 1
+        self.log.append({"id": doc.get("id"), "sentence": sentence_of(doc["_text"], u), "span": u["text"],
+                         "granularity": u["granularity"], "candidate": new, "gate": reason, **(detail or {})})
+
+    def count(self, key):
+        self.counts[key] = self.counts.get(key, 0) + 1
+
+    def check(self, items):
+        """items: [(doc, sents, u, new)], doc carrying _text. Returns the items that pass every gate:
+        rules (doubled words, truncation) -> LM likelihood -> meaning judge."""
+        a = self.args
+        stage = []
+        for it in items:
+            doc, sents, u, new = it
+            if new == "":  # whole-sentence deletion: only the meaning judge applies
+                stage.append(it)
+                continue
+            self.count("reached_rules")
+            old = sentence_of(doc["_text"], u)
+            r = gate_doubled(old, new) or gate_truncated(old, new, u)
+            if r:
+                self.reject(doc, u, new, r)
+                continue
+            stage.append(it)
+        if a.no_lm_gate:
+            lm_ok = stage
+        else:
+            need = []
+            for doc, sents, u, new in stage:
+                if new != "":
+                    prefix, suffix = lm_context(doc["_text"], u)
+                    for sent in (sentence_of(doc["_text"], u), new):
+                        k = (prefix, sent, suffix)
+                        if k not in self.lm_cache and k not in need:
+                            need.append(k)
+            for k, v in zip(need, self.pool.map(lambda k: lm_score(a.url, a.model, *k), need)):
+                self.lm_cache[k] = v
+            lm_ok = []
+            for it in stage:
+                doc, sents, u, new = it
+                if new == "":
+                    lm_ok.append(it)
+                    continue
+                self.count("reached_lm")
+                prefix, suffix = lm_context(doc["_text"], u)
+                so = self.lm_cache.get((prefix, sentence_of(doc["_text"], u), suffix))
+                sn = self.lm_cache.get((prefix, new, suffix))
+                if not so or not sn:
+                    self.reject(doc, u, new, "lm_error")
+                    continue
+                d_sent, d_next = round(sn[0] - so[0], 3), round(sn[1] - so[1], 3)
+                u.setdefault("_lm", {})[new] = (d_sent, d_next)
+                if d_sent < -a.lm_tol or (suffix.strip() and d_next < -a.lm_tol):
+                    self.reject(doc, u, new, "lm", {"d_sent": d_sent, "d_next": d_next})
+                    continue
+                lm_ok.append(it)
+        if a.no_meaning_gate:
+            return lm_ok
+        todo = lm_ok
+        self.counts["reached_meaning"] = self.counts.get("reached_meaning", 0) + len(todo)
+
+        def judge(it):
+            doc, sents, u, new = it
+            t = doc["_text"]
+            cs, ce = context(t, sents, u)
+            if new == "":  # whole-sentence deletion: does the passage lose anything that matters?
+                ds, de = u["del"]
+                return judge_meaning(a.url, a.model, None, t[cs:ce], tidy(t[cs:ds] + t[de:ce]) or "(nothing)")
+            return judge_meaning(a.url, a.model, t[cs:ce], sentence_of(t, u), new)
+        verdict = {id(it): v for it, v in zip(todo, self.pool.map(judge, todo))}
+        out = []
+        for it in lm_ok:
+            if not verdict[id(it)]:
+                lm = (it[2].get("_lm") or {}).get(it[3])
+                self.reject(it[0], it[2], it[3], "meaning", {"d_sent": lm[0], "d_next": lm[1]} if lm else None)
+                continue
+            out.append(it)
+        self.counts["accepted"] = self.counts.get("accepted", 0) + len(out)
+        return out
 
 
 MD_ADDED_RE = re.compile(r"^\s*#{1,6}\s|\*\*|__|^\s*\*\s|\[[^\]]+\]\(|`|^\s*>", re.M)
@@ -341,7 +581,7 @@ def cosmetic(old, new):
 
 
 def apply(text, edits):
-    """edits: [(start, end, replacement)] non-overlapping, original coordinates."""
+    """edits: [(start, end, replacement)] non-overlapping whole sentences, original coordinates."""
     out, pos = [], 0
     for s, e, r in sorted(edits):
         out.append(text[pos:s])
@@ -351,24 +591,24 @@ def apply(text, edits):
     t = "".join(out)
     t = re.sub(r"[ \t]{2,}", " ", t)
     t = re.sub(r" +([,.;:!?])", r"\1", t)
-    t = re.sub(r"([,;:])\1+", r"\1", t)
-    t = re.sub(r",([.!?])", r"\1", t)
     t = re.sub(r"(^|\n)[ \t]+(?=\S)", r"\1", t)
     return t
 
 
 def edit_of(u, fix):
-    """(start, end, replacement) for a fix; '' means deletion over the unit's deletion range."""
+    """(start, end, replacement): a fix replaces the unit's whole sentence; '' deletes the sentence."""
     if fix == "":
         s, e = u["del"]
         return (s, e, "")
-    return (u["start"], u["end"], fix)
+    s0, e0 = u["sent_span"]
+    return (s0, e0, fix)
 
 
 # ---------------------------------------------------------------- core
 
 def overlaps(a, b):
-    return a["start"] < b["end"] and b["start"] < a["end"]
+    """Fixes replace whole sentences, so two highlights conflict when they share a sentence."""
+    return a["sent"] == b["sent"] or (a["start"] < b["end"] and b["start"] < a["end"])
 
 
 def select(highs):
@@ -387,7 +627,45 @@ def select(highs):
     return sorted(chosen, key=lambda h: -h["gain"])
 
 
-def process_group(rows, args, unitizer, scorer, pool):
+def candidates(work, texts, parsed, outs, gate):
+    """Clean, filter and gate the sampled rewrites (and deletions) of each unit.
+    Returns [(d, u, new_sentence, kind)] that pass every check; new_sentence '' deletes the sentence."""
+    items, kinds = [], {}
+    for (d, u), raws in zip(work, outs):
+        doc = {"id": u.get("_doc_id"), "_text": texts[d]}
+        old = sentence_of(texts[d], u)
+        seen = set()
+        for raw in raws:
+            gate.count("candidates")
+            f, why = clean_fix(u, raw, texts[d], parsed[d][0])
+            if f is None:
+                gate.reject(doc, u, raw.strip(), why)
+                continue
+            if f in seen:
+                gate.count("duplicate")
+                continue
+            seen.add(f)
+            if fact_keep(old, f) < 0.8:
+                gate.reject(doc, u, f, "facts")
+            elif cosmetic(old, f):
+                gate.reject(doc, u, f, "cosmetic")
+            else:
+                items.append((doc, parsed[d][0], u, f))
+                kinds[(id(u), f)] = (d, "rewrite")
+        if u["del"] and fact_keep(u["text"], "") >= 0.8:
+            f = delete_fix(u, texts[d])
+            gate.count("candidates")
+            if f == "" or (f not in seen and not cosmetic(old, f)):
+                items.append((doc, parsed[d][0], u, f))
+                kinds[(id(u), f)] = (d, "delete")
+    return [(kinds[(id(u), f)][0], u, f, kinds[(id(u), f)][1]) for doc, sents, u, f in gate.check(items)]
+
+
+def doubled_count(t):
+    return len(DOUBLED_RE.findall(t))
+
+
+def process_group(rows, args, unitizer, scorer, pool, gate):
     t0 = time.time()
     texts = [r[args.field] for r in rows]
     parsed = [unitizer(t) for t in texts]
@@ -419,32 +697,29 @@ def process_group(rows, args, unitizer, scorer, pool):
     outs = list(pool.map(lambda w: call_llm(args.url, args.model, prompt_for(texts[w[0]], parsed[w[0]][0], w[1]), args.k), work))
     t_llm = time.time() - t1
     t2 = time.time()
+    for d, u in work:
+        u["_doc_id"] = rows[d].get("id")
+        u["_sentence"] = sentence_of(texts[d], u)
+    passed = candidates(work, texts, parsed, outs, gate)
+    t_gate = time.time() - t2
     vjobs, vown = [], []
-    for (d, u), raws in zip(work, outs):
-        fixes = []
-        for raw in raws:
-            f = clean_fix(u, raw, texts[d], parsed[d][0])
-            if f and f not in fixes and fact_keep(u["text"], f) >= 0.8 and not cosmetic(u["text"], f):
-                fixes.append(f)
-        if u["del"] and fact_keep(u["text"], "") >= 0.8:
-            fixes.append("")
-        u["n_fix"] = len(fixes)
-        for f in fixes:
-            vjobs.append(apply(texts[d], [edit_of(u, f)]))
-            vown.append((d, u, f))
+    for d, u, f, kind in passed:
+        u["n_fix"] = u.get("n_fix", 0) + 1
+        vjobs.append(apply(texts[d], [edit_of(u, f)]))
+        vown.append((d, u, f, kind))
     vs = scorer.score(vjobs) if vjobs else []
     best_rw, best_del = {}, {}
-    for (d, u, f), s in zip(vown, vs):
+    for (d, u, f, kind), s in zip(vown, vs):
         g = bases[d] - s
-        box = best_del if f == "" else best_rw
+        box = best_del if kind == "delete" else best_rw
         if id(u) not in box or g > box[id(u)][0]:
-            box[id(u)] = (g, f)
+            box[id(u)] = (g, f, kind)
     for d, u in work:
         rw, dl = best_rw.get(id(u)), best_del.get(id(u))
         # prefer a rewrite (keeps the content) unless deletion is clearly better
         pick = rw if rw and (not dl or rw[0] >= 0.8 * dl[0]) else dl
         if pick:
-            u["gain"], u["fix"] = pick
+            u["gain"], u["fix"], u["kind"] = pick
             u["gain_rewrite"] = round(rw[0], 4) if rw else None
             u["gain_delete"] = round(dl[0], 4) if dl else None
     results = []
@@ -457,6 +732,8 @@ def process_group(rows, args, unitizer, scorer, pool):
         while remaining:
             cands = [apply(texts[d], [edit_of(a, a["fix"]) for a in applied] + [edit_of(u, u["fix"])]) for u in remaining]
             ss = scorer.score(cands)
+            # safety net: an edit that adds a doubled word to the document is never applied
+            ss = [9.0 if doubled_count(c) > doubled_count(texts[d]) else x for c, x in zip(cands, ss)]
             i = min(range(len(ss)), key=lambda k: ss[k])
             if cur - ss[i] < 0.005:
                 break
@@ -478,7 +755,7 @@ def process_group(rows, args, unitizer, scorer, pool):
     dt = time.time() - t0
     for res in results:
         res["sec"] = round(dt * res["words"] / max(1, sum(x["words"] for x in results)), 2)
-    print(f"group of {len(rows)}: prefilter {t_pre:.1f}s, llm {t_llm:.1f}s ({len(work)} units), "
+    print(f"group of {len(rows)}: prefilter {t_pre:.1f}s, llm {t_llm:.1f}s ({len(work)} units), gate {t_gate:.1f}s, "
           f"score {t_score:.1f}s ({len(vjobs)} variants)", file=sys.stderr, flush=True)
     return results
 
@@ -488,10 +765,12 @@ def pub(u):
             "gain": round(u.get("gain", 0.0), 4), "fix": u.get("fix"), "deletable": u["del"] is not None,
             "sent_drop": u.get("sent_drop"), "selected": u.get("selected", False),
             "applied": u.get("applied", False), "del": u["del"], "sent": u["sent"],
-            "gain_rewrite": u.get("gain_rewrite"), "gain_delete": u.get("gain_delete")}
+            "gain_rewrite": u.get("gain_rewrite"), "gain_delete": u.get("gain_delete"),
+            "kind": u.get("kind"), "sent_span": u["sent_span"],
+            "sentence": u.get("_sentence"), "lm": (u.get("_lm") or {}).get(u.get("fix"))}
 
 
-def recheck(results, args, scorer, pool):
+def recheck(results, args, scorer, pool, gate):
     """Precision proxy: selected fixes rescored alone (fresh batch), and rewrite fixes re-sampled."""
     jobs, own = [], []
     for res in results:
@@ -503,16 +782,26 @@ def recheck(results, args, scorer, pool):
     for (res, h), s in zip(own, sc):
         h["gain_alone"] = round(res["score_before"] - s, 4)
     # fresh samples for rewrite fixes
-    rw = [(res, h) for res, h in own if h["fix"] != ""]
+    rw = [(res, h) for res, h in own if h.get("kind") == "rewrite"]
     outs = list(pool.map(lambda it: call_llm(args.url, args.model, prompt_for(it[0]["text"], it[0]["_sents"], it[1]), args.k), rw))
-    jobs, own2 = [], []
+    items = []
     for (res, h), raws in zip(rw, outs):
         h["gain_resample"] = None
-        for raw in raws:
-            f = clean_fix(h, raw, res["text"], res["_sents"])
-            if f and fact_keep(h["text"], f) >= 0.8:
-                jobs.append(apply(res["text"], [edit_of(h, f)]))
-                own2.append((res, h))
+        doc = {"id": res["id"], "_text": res["text"]}
+        for raw in set(raws):
+            f, _ = clean_fix(h, raw, res["text"], res["_sents"])
+            old = sentence_of(res["text"], h)
+            if f and fact_keep(old, f) >= 0.8 and not cosmetic(old, f):
+                items.append((doc, res["_sents"], h, f, res))
+    # resamples pass the same gate (their rejections are not counted with the main run)
+    sub = Gate(args, pool)
+    sub.lm_cache = gate.lm_cache
+    ok = {(id(h), f) for _, _, h, f in sub.check([it[:4] for it in items])}
+    jobs, own2 = [], []
+    for doc, sents, h, f, res in items:
+        if (id(h), f) in ok:
+            jobs.append(apply(res["text"], [edit_of(h, f)]))
+            own2.append((res, h))
     sc = scorer.score(jobs) if jobs else []
     for (res, h), s in zip(own2, sc):
         g = round(res["score_before"] - s, 4)
@@ -573,7 +862,15 @@ def main():
     ap.add_argument("--gold", default="")
     ap.add_argument("--no-recheck", action="store_true")
     ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--prompt", choices=sorted(SYSTEMS), default="default",
+                    help="rewrite prompt: default, or humanizer (adds blader/humanizer's patterns and rules)")
+    ap.add_argument("--lm-tol", type=float, default=LM_TOL,
+                    help="max drop in mean per-token log-likelihood (nats) of an edited sentence vs the original")
+    ap.add_argument("--no-lm-gate", action="store_true")
+    ap.add_argument("--no-meaning-gate", action="store_true")
     args = ap.parse_args()
+    global SYSTEM
+    SYSTEM = SYSTEMS[args.prompt]
 
     from gpu_score import GpuScorer
     rows = [r for r in read_jsonl(args.inp) if (r.get(args.field) or "").strip()]
@@ -588,11 +885,12 @@ def main():
     scorer = GpuScorer(compile=not args.no_compile)
     scorer.score(["warm up the scorer. " * 50])
     pool = ThreadPoolExecutor(args.workers)
+    gate = Gate(args, pool)
     t0 = time.time()
     results = []
     for i in range(0, len(rows), args.group):
         grp = rows[i: i + args.group]
-        res = process_group(grp, args, unitizer, scorer, pool)
+        res = process_group(grp, args, unitizer, scorer, pool, gate)
         for r in res:
             r["_sents"] = unitizer(r["text"])[0]
         results += res
@@ -602,7 +900,7 @@ def main():
                   f"{sum(h['applied'] for h in r['highlights'])} applied", file=sys.stderr, flush=True)
     t_main = time.time() - t0
     if not args.no_recheck:
-        recheck(results, args, scorer, pool)
+        recheck(results, args, scorer, pool, gate)
     words = sum(r["words"] for r in results)
     sel = [h for r in results for h in r["highlights"] if h["selected"]]
     alone = [h for h in sel if h.get("gain_alone") is not None]
@@ -619,11 +917,24 @@ def main():
         "mean_before": round(sum(r["score_before"] for r in results) / max(1, len(results)), 4),
         "mean_after": round(sum(r["score_after"] for r in results) / max(1, len(results)), 4),
         "gran_selected": {g: sum(h["granularity"] == g for h in sel) for g in GRAN},
-        "deletions_selected": sum(h["fix"] == "" for h in sel),
+        "deletions_selected": sum(h.get("kind") == "delete" for h in sel),
+        "docs_gaining_doubled_words": sum(doubled_count(r["final_text"]) > doubled_count(r["text"]) for r in results),
+        "gate": gate.counts,
+        # share of all sampled candidates rejected at each check, and share of those reaching a gate it rejects
+        "gate_reject_share": {k: round(v / max(1, gate.counts.get("candidates", 0)), 3) for k, v in gate.counts.items()
+                              if k != "candidates" and not k.startswith("reached_")},
+        "gate_reject_share_of_reached": {
+            "rules": round((gate.counts.get("doubled", 0) + gate.counts.get("no_terminal", 0) + gate.counts.get("dangling", 0)
+                            + gate.counts.get("truncated", 0) + gate.counts.get("empty", 0)) / max(1, gate.counts.get("reached_rules", 0)), 3),
+            "lm": round(gate.counts.get("lm", 0) / max(1, gate.counts.get("reached_lm", 0)), 3),
+            "meaning": round(gate.counts.get("meaning", 0) / max(1, gate.counts.get("reached_meaning", 0)), 3)},
     }
     for r in results:
         r.pop("_sents", None)
     write_jsonl(args.out, results)
+    rej = re.sub(r"\.jsonl$", "", args.out) + ".rejects.jsonl"
+    write_jsonl(rej, gate.log)
+    print(f"{len(gate.log)} rejections with reasons -> {rej}", file=sys.stderr)
     print(json.dumps(summary, indent=1))
     if args.gold:
         for line in gold_report(results, args.gold):
