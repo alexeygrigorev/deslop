@@ -10690,3 +10690,17 @@ tells:
   notes: 'CONFLICT: a vendored Codex frontend prompt in AGT says "use gradients… to build atmosphere".'
   merged_from:
   - assistants:generic-ui-visual-tells
+
+- id: platform-format-framing
+  name: Leading with the format or platform
+  category: content-fabrication
+  kind: content
+  scope: posts, emails
+  description: Naming the event format or platform ("a free 60 minute Lightning Lesson on Maven") up front or repeatedly. Readers care about what they will learn or get; the format belongs in one logistics line at most.
+  bad:
+    - "Lightning Lesson on Maven: Friday 8 January 2027"
+    - "It's a free 60 minute Lightning Lesson on Maven."
+  good: []
+  detect: llm-prompt
+  source:
+    - Alexey, 2026-12-11, review of the deslop before/after page ("no need to say it's LL on Maven, why do they care about it")
