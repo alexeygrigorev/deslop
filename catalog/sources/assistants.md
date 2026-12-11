@@ -2093,6 +2093,311 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   notes: "Placeholders \"raise the score\". Unknown facts in page drafts become `[PLACEHOLDER: Alexey: ...]` that never ship."
 ```
 
+## Other repos (stylint, .agents, field guides, DataTalksClub)
+
+Found with `gh search code --owner alexeygrigorev` / `--owner DataTalksClub` on 2026-12-11. Most rules trace back to `alexeygrigorev/stylint` (`stylint/patterns.py` last commit 2026-12-09, `stylint/style_guide/` 2026-11-18, `style-experiment/references/voice.md` 2026-09-03, an earlier copy of the TWA voice.md). Tells already catalogued above (em dash, negative parallelism, throat-clearing, mirrored pairs, label-colon, count-list, etc.) are not repeated; stylint is their mechanical implementation. Prefixes: `STY:` = alexeygrigorev/stylint, `AGT:` = alexeygrigorev/.agents. No style rules were found in alexeygrigorev.github.io, DataTalksClub/newsletter-archive, DataTalksClub/academy or DataTalksClub/content.
+
+```yaml
+- id: stylint-banned-words-full
+  name: stylint BANNED_WORDS (full list)
+  kind: word
+  description: The 87-word whole-word, case-insensitive ban list in stylint, each with a fix hint. Superset of the BM post list and the TWA voice.md list.
+  bad:
+    - "awkward, deliberately, twist, angle, delve, crucial, pivotal, vibrant, intricate, garner, bolster, foster, showcase, enhance, emphasize, leverage, multifaceted, realm, captivating, elevate"
+    - "suddenly, basically, very, really, underneath, surprisingly, remarkably, faithful, prose, itself, honest, honestly"
+    - "evidence, non-negotiable, inspect, babysit, love, shape, contract, rhythm, latched, halves, trick, wire, wired, wiring, pattern, signal, trapped, wrinkle, terse, loose, harden, hardens, foreground, gap, bite, survive, mirror, cadence, synthesize, overkill, box, surviving, trap"
+    - "tapestry, landscape, robust, seamless, unlock, empower, navigate, game-changer, bustling, paradigm, unleash, supercharge"
+  good:
+    - "delve: use 'look at' / 'dig into' / 'explore'"
+    - "leverage: use 'use'"
+    - "crucial: drop or use 'important' / 'essential'"
+    - "evidence: never use it; name the concrete thing ('a link to your repo', 'the screenshot', 'the test output')"
+    - "box: for a server say 'server' or 'machine'"
+  detect: stylint:banned-word
+  pattern: ""
+  source:
+    - STY:stylint/patterns.py#BANNED_WORDS
+    - STY:stylint/patterns.py#WORD_EXCEPTION_RES
+  notes: >-
+    The last 12 were ported from voi-slop-detect on 2026-11-18. Inflections matched for signal, gap, bite, babysit, survive, trap, mirror, synthesize, box.
+    Exceptions: shape (NumPy/tensor shapes), contract ("API contract"), box (UI boxes, "out of the box"), mirror (package mirrors), synthesize (speech), foreground (processes), navigate ("navigate to"), signal (queue sentinels).
+    CONFLICT: TWA voice.md and STY style-experiment voice.md say replace "signal" with "show" or "evidence"; stylint bans "evidence". DataTalksClub/website copy-lint allow-lists "...deadlines that keep you honest." although "honest" is banned.
+    Enforced in CI on DataTalksClub/website public template copy (`.github/workflows/copy-lint.yml`, 2026-12-09, stylint pinned a73e4868, only banned-word|banned-phrase|banned-opener).
+
+- id: meta-narration
+  name: Meta-narration and signposting
+  kind: phrase
+  description: Sentences that narrate the document's own structure.
+  bad:
+    - "what follows is, in this section we will, below you will find, the next few paragraphs, as we shall see, as mentioned above"
+    - '"here we cover", "Below,", "Above,"'
+    - '"first/second half" signposting, section self-narration'
+    - '"The last line answers…", "What you''ll have at the end"'
+  good: []
+  detect: stylint:banned-phrase
+  pattern: "(?i)\\b(what follows is|in this section we will|below you will find|the next few paragraphs|as we shall see|as mentioned above|here we cover)\\b"
+  source:
+    - STY:stylint/patterns.py#BANNED_PHRASES
+    - STY:stylint/patterns.py#BANNED_PHRASE_PATTERNS
+    - STY:stylint/style_guide/prompt-simplify.md ("cut meta-narration")
+  notes: CONFLICT with the TWA roadmap requirement "In this post, I'll share:" (voice.md, style-experiment voice.md).
+
+- id: the-x-of-framing
+  name: '"The power/heart/core of" framing'
+  kind: phrase
+  description: Abstract nouns that announce importance.
+  bad:
+    - "the power/advantage/beauty/magic/strength/elegance/simplicity of"
+    - "the backbone/heart/core/cornerstone/foundation of"
+    - "the <advantage|key|core|gist|crux|essence> is that"
+  good: []
+  detect: stylint:banned-phrase
+  pattern: "(?i)\\bthe (power|advantage|beauty|magic|strength|elegance|simplicity|backbone|heart|core|cornerstone|foundation) of\\b|\\bthe (key|core|gist|crux|essence) is that\\b"
+  source:
+    - STY:stylint/patterns.py#BANNED_PHRASES
+    - STY:stylint/patterns.py (meta-framing regex)
+
+- id: superlative-framing
+  name: Superlative hype framing
+  kind: phrase
+  description: Phrases that rank a step or insight instead of describing it.
+  bad:
+    - "the single most, the hardest part, the trickiest step, the key insight, the big idea is, this is where it gets interesting, a clear pattern emerged"
+    - '"The hard part" (as a process heading)'
+  good: []
+  detect: stylint:banned-phrase
+  pattern: "(?i)\\b(the single most|the hardest part|the trickiest step|the big idea is|this is where it gets interesting|a clear pattern emerged)\\b"
+  source:
+    - STY:stylint/patterns.py#BANNED_PHRASES
+    - AGT:skills/synced/.../google-workspace/references/docs.md (Writing)
+
+- id: war-story-idioms
+  name: War-story idioms
+  kind: phrase
+  description: Casual pain idioms.
+  bad:
+    - "that bites us, that bit me, we got burned"
+    - "cut to the chase, the elephant in the room, if you squint, the bird's-eye view, stepping back"
+  good: []
+  detect: stylint:banned-phrase
+  pattern: "(?i)\\b(that bites us|that bit me|we got burned|cut to the chase|elephant in the room|if you squint|bird's-eye view|stepping back)\\b"
+  source:
+    - STY:stylint/patterns.py#BANNED_PHRASES
+
+- id: metaphor-verbs
+  name: Metaphor verbs
+  kind: word
+  description: Verbs used figuratively where a literal verb exists.
+  bad:
+    - "pin, lock in, reach for, point to, fuel, carry, break down, makes…concrete, drive home, land, hand, buy (transactional), menu"
+    - "kick in/off, bake in, close the loop, rough/sharp edges, speaks to, teaches us (non-human)"
+    - "north star, move the needle, double-click, unpack, journey, landscape, moat, headwind, drag, safety net, clears the bar, land"
+    - '"blow up the token bill", "shortcuts creep in", "a Hetzner box"'
+  good:
+    - "conveys->says, evaluates->checks, demands->needs, mirrors->matches, synthesizes->writes, consume->read"
+  detect: stylint:banned-phrase
+  pattern: ""
+  source:
+    - STY:stylint/patterns.py#BANNED_PHRASE_PATTERNS
+    - STY:stylint/style_guide/prompt-simplify.md
+    - AGT:skills/synced/.../google-workspace/references/docs.md
+  notes: "\"loop\" only when literal (STY polish.md). \"carry\" as a metaphor seen in real rewrites (AGT prose-write)."
+
+- id: cleft-sentence
+  name: Cleft and pointer sentences
+  kind: sentence-pattern
+  description: '"This is what...", "X is what made it Y", "What matters is".'
+  bad:
+    - '"This is what X is about", "X is what made it Y", "this is where", "is what lets/stops…", "What matters/changes is"'
+    - "A vague request makes this visible."
+  good: []
+  detect: stylint:cleft
+  pattern: "(?i)\\b(this is what|is what (made|makes|lets|stops)|what (matters|changes) is|this is where)\\b"
+  source:
+    - STY:stylint/patterns.py
+    - STY:stylint/style_guide/prompt-abstract-subject.md
+  notes: "CONFLICT: AGT google-workspace references give \"The pricing change is what makes the target reachable\" as a good example."
+
+- id: lazy-heading
+  name: Lazy headings
+  kind: structure
+  description: Headings that are a bare abstract noun or "About X".
+  bad:
+    - '"## The Problem", "## The Solution", "## The Takeaway"'
+    - "## About X"
+  good: []
+  detect: stylint:lazy-heading
+  pattern: "(?m)^#+\\s+(The (problem|issue|challenge|solution|goal|idea|reason|answer|catch|fix|approach|trick|concept|point|result|way|story|principle|takeaway|insight|lesson)|About \\w+)\\s*$"
+  source:
+    - STY:stylint/patterns.py
+  notes: Ignored for posts (BM post-slop-checklist).
+
+- id: polysyndeton
+  name: Polysyndetic "X and Y and Z"
+  kind: sentence-pattern
+  description: Three or more items joined by repeated "and".
+  bad:
+    - "X and Y and Z"
+  good: []
+  detect: regex
+  pattern: "\\b\\w+ and \\w+ and \\w+\\b"
+  source:
+    - STY:stylint/patterns.py
+    - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 14)
+
+- id: neither-nor
+  name: '"Neither...nor" constructions'
+  kind: sentence-pattern
+  description: Neither/nor framing.
+  bad: []
+  good: []
+  detect: stylint:banned-phrase
+  pattern: "(?i)\\bneither\\b[^.]*\\bnor\\b"
+  source:
+    - STY:stylint/patterns.py#BANNED_PHRASE_PATTERNS
+
+- id: evaluative-framing
+  name: Evaluative framing of the point or lesson
+  kind: sentence-pattern
+  description: Sentences that label something as the point/lesson/takeaway.
+  bad:
+    - "The important/useful/interesting/practical part is"
+    - "This/That/It is the (main/useful/important/practical/real) point/lesson/takeaway"
+    - '"That''s the point.", "Bottom line:", "In other words,"'
+  good: []
+  detect: regex
+  pattern: "(?i)\\bthe (important|useful|interesting|practical) part is\\b|\\b(this|that|it) is the (main |useful |important |practical |real )?(point|lesson|takeaway)\\b"
+  source:
+    - STY:stylint/patterns.py#EVALUATIVE_FRAMING_RE
+    - STY:stylint/style_guide/prompt-empty-rhetoric.md
+
+- id: announcement-register
+  name: Announcement register
+  kind: register
+  description: Event-announcement phrasing that voi-slop-detect scores at about 0.99. A review flag, not a ban.
+  bad:
+    - '"joins the … podcast", "We will cover", "Join us live on"'
+    - '"is one thing… is another", "can … and still …", "When you … When you"'
+  good:
+    - "Guest: Jane Smith, Master Gardener. Topic: do compost bins actually work? Three questions. Wednesday, 2 December, 12:30 CET. See you there."
+  detect: stylint:register
+  pattern: "(?i)\\b(joins the [^.]* podcast|we will cover|join us live on)\\b"
+  source:
+    - STY:stylint/patterns.py#REGISTER_PATTERNS
+    - STY:stylint/rules/explanations.py
+  notes: >-
+    "Don't chase the score with phrase edits (measured effect <= 0.01); change the register (chat-style lines, questions, fragments) or route the post for human approval." The good rewrite scores ~0.46 instead of ~1.0.
+    CONFLICT: that rewrite uses label lines, a question and fragments, which stylint's own label-colon, prose-question and fragment rules and BM t2475u forbid.
+
+- id: vague-evaluatives
+  name: Vague evaluatives, judgment words and trailing "etc."
+  kind: word
+  description: Soft judgment adjectives and list tails.
+  bad:
+    - "fiddly, tricky, nice, convenient, clean, elegant, slick"
+    - "and friends, and so on, etc."
+    - "actually, just, key, highlight, boasts, underscore"
+    - "genuinely, truly, actually, clearly, significantly, robust, leverage, delve, actionable insights, learnings"
+    - '"cut" as a noun'
+  good: []
+  detect: stylint:polish
+  pattern: "(?i)\\b(fiddly|tricky|nice|convenient|elegant|slick|and friends|and so on|etc\\.|genuinely|truly|clearly|significantly|actionable insights|learnings)\\b"
+  source:
+    - STY:stylint/style_guide/polish.md
+    - AGT:skills/synced/.../google-workspace/references/docs.md
+  notes: "CONFLICT: TWA voice.md \"Lessons from Alexey's own edits\" keeps \"it was still quite convenient\" as his everyday qualifier; TWA SKILL.md persona lists \"and friends\" in its own text."
+
+- id: empty-framing-sentence
+  name: Empty framing sentences
+  kind: sentence-pattern
+  description: Setup sentences that carry no information.
+  bad:
+    - "We start from a finished project."
+    - "Everything runs on a laptop."
+    - '"This matters.", "Note the last line.", "Put simply,"'
+  good: []
+  detect: llm-prompt
+  pattern: ""
+  source:
+    - STY:stylint/style_guide/polish.md
+    - STY:stylint/style_guide/prompt-empty-rhetoric.md
+
+- id: merge-short-sentence
+  name: Very short sentence before a longer one / Now-Let's overuse
+  kind: sentence-pattern
+  description: Mechanical rhythm checks in stylint.
+  bad:
+    - '"Now let''s", "Let''s now"'
+  good: []
+  detect: stylint:merge-short
+  pattern: "(?i)\\b(now let's|let's now)\\b"
+  source:
+    - STY:stylint/patterns.py (thresholds)
+  notes: "Thresholds: merge-short = sentence of <=4 words before a longer one; choppy rhythm = 3+ sentences of <=9 words or 2 of <=6; Now/Let's openers at most 4 per file; parallel sentences = 3 in a row with the same opener; dense-paragraph run = 4 paragraphs each >=3 sentences and >=50 words; code block <=40 lines; blockquote <=3 lines; label fragments <=6 words."
+
+- id: process-headings
+  name: Process headings and feedback notes in deliverables
+  kind: content
+  description: Headings or lines that narrate the editing process.
+  bad:
+    - '"What I changed", "The hard part"'
+    - "Updated per your feedback"
+    - '"I do not invent a fifth.", "first name not recorded", "not documented", "TBD", "not verified in this pass", "this file keeps X anonymous", "filed as requested", "I did not", "we did not find", "unverified"'
+  good: []
+  detect: regex
+  pattern: "(?i)\\b(updated per your feedback|not verified in this pass|filed as requested|TBD)\\b"
+  source:
+    - AGT:skills/synced/.../google-workspace/references/docs.md
+    - alexeygrigorev/academy-build-log/AGENTS.md (2026-11-15)
+  notes: "academy-build-log also: \"Use simple English, short sentences and plain words … Never use past perfect\"; required disclosure \"This log is written by AI from my notes.\""
+
+- id: manufactured-ending
+  name: Manufactured success story, lesson, reflection or subscribe request
+  kind: content
+  description: Endings added because a template expects them.
+  bad:
+    - "The workflow unlocked a new level of flexibility. The real win wasn't the technology. It was freedom from the desk."
+  good: []
+  detect: llm-prompt
+  pattern: ""
+  source:
+    - STY:stylint/style_guide/alexey.md
+    - STY:stylint/style_guide/prompt-alexey-draft.md
+    - STY:stylint/style_guide/prompt-alexey-rewrite.md
+  notes: >-
+    "Do not manufacture a success story, a concluding lesson, a reflection heading or a subscription request." "Do not add casual slang, typos or jokes to simulate humanity."
+    CONFLICT: TWA voice.md and STY style-experiment voice.md require the close to "extract the principle, look forward, and nudge the reader to subscribe", "The rule I took from it:" (which also trips label-colon) and the "In this post, I'll share:" roadmap. DataTalksClub/docs article.md asks for "Conclusion/final thoughts".
+
+- id: generic-ui-visual-tells
+  name: Generic AI UI and slide visual tells
+  kind: formatting
+  description: Visual defaults of generated interfaces and slides.
+  bad:
+    - "Default font stack — Inter"
+    - "Gradient or tint-as-decoration — purple/blue gradients, pastel washes, glassmorphism"
+    - '"Uniform rounding", "Chips for everything", "Eyebrow over everything", "Explainer sub-line under every heading", "Redundant icons", "dark sidebar + light content + 4-equal-stat metric row", "No tension"'
+    - "Accent lines under titles … hallmark of AI-generated slides"
+  good: []
+  detect: manual
+  pattern: ""
+  source:
+    - AGT:skills/adversarial-redesign/SKILL.md (2026-09-24)
+    - AGT:skills/synced/.../google-workspace/references/slides.md (2026-11-16)
+    - BM:skills/marketing/references/deslop.md#design-tells-and-fixes
+  notes: "CONFLICT: a vendored Codex frontend prompt in AGT says \"use gradients… to build atmosphere\"."
+```
+
+Conflicts from these repos (added to the ones noted per entry above):
+
+- Em dash alternatives: stylint's em-dash rule says "replace it with a hyphen"; `STY:style_guide/prompt-simplify.md` lists "Add em dashes" under Don't and says "Use a period, a comma, or parentheses"; `AGT:skills/prose-write` says "commas, colons"; AGT google-workspace allows em dashes "at most one in a paragraph … not an en dash or a spaced hyphen". stylint's dash-parenthetical rule flags paired spaced hyphens while ` - ` is the house connector in TWA, `DataTalksClub/data-engineering-zoomcamp/workshop-best-practices.md` (2026-03-03: "Use hyphens with spaces (` - `) instead"), `now-workshop-agents/CLAUDE.md` (2026-01-19) and `DataTalksClub/docs/AGENTS.md` (2026-12-09: "Always put spaces around dashes"). `ai-engineering-field-guide/STYLING.md` (2026-03-03): "Use `-` (single dash) for separators within text, not `--`."
+- En dash: stylint calls it "a generated-prose hard tell"; `DataTalksClub/docs/.claude/commands/article.md` (2026-12-09) requires "` – ` (en-dash)" with spaces.
+- Slop threshold default: stylint `DEFAULT_THRESHOLD = 0.10` and its docstring claims parity with BM slop-detect, whose repo default is 0.18; `data-engineering-field-guide/_internal/README.md` (2026-12-08) uses `--slop-threshold 0.35`.
+- Sentence length: stylint 25 words / 3 commas; `AGT:skills/prose-write/SKILL.md` (2026-08-02): "Let sentences breathe. Longer sentences with subordinate clauses are welcome" and "Newer models tend to write in short declarative sentences, which reads clipped and cold"; old `DataTalksClub/podcast-summary-generation` prompt (2025-05-20) requires guest sentences "between 25 and 40 words", a "professional, polished, and energetic tone" and "three main themes".
+- Tables, H3, bold: banned by stylint; `ai-engineering-field-guide/STYLING.md` (and the byte-identical agentic-engineering copy) allows tables "sparingly" and H3; DataTalksClub/docs article.md allows minimal bold, H3 and tables; DataTalksClub/docs AGENTS.md forbids tables.
+- Scope of stylint: `AGT:skills/stylint/SKILL.md` (2026-10-10) says use it "only for AI-generated user-facing prose" and "Do not use `stylint` for prose written and edited by the user".
+- Rule-making criterion (`STY:style-experiment/research/luna-100/guideline.md`, 2026-09-08): a tell must "occur in at least five development drafts and at most 5% of reference documents … Do not ban words the author commonly uses just because synthetic drafts also use them."
+- Self-violations noted by the search: the TWA/stylint good RAG example "Retrieval is the mechanism, context is the goal." is itself a mirrored pair; the TWA Medium CTA says "deep dives" (banned phrase); stylint's own style_guide/voice.md contains an em dash.
+
 ## Measured findings
 
 All detector numbers use `VoightKampffLabs/voi-slop-detect-380M` (ONNX q8). BM work pins revision a109d591 (v6, 17 Nov 2026); document score is the max over 510-token chunks (`stylint.slop.score_text`). Single runs; deltas under about 0.05 can be chunk-boundary noise.
@@ -2149,4 +2454,5 @@ All detector numbers use `VoightKampffLabs/voi-slop-detect-380M` (ONNX q8). BM w
 - Hand ablations on human chunks (adding Moreover/Additionally, expanding contractions, removing questions, merging sentences) raised them only slightly; none near 0.35.
 - Model-generated variants (65, four models: claude opus, codex, agy/Gemini, kimi-k3; approaches plain/few-shot/persona/rewrite/detector-loop/outline): none got the in-document chunk below 0.35; best 0.357 (opus, outline). Persona briefs were worst on average (0.62-0.68); rewriting an existing paragraph was worst for opus (0.823); detector-in-the-loop gains did not survive in the document.
 - Hand-written v4 with question headings and prose: body 0.660 (chunks 0.66, 0.55, 0.42, 0.52, 0.26) vs 0.549 for v3 and 0.344 for list-style v2 (rejected as not an article). Short probes swung 0.19-0.95 with small wording changes; an invented time anchor scored 0.191 vs 0.56-0.65 without it.
+- stylint announcement register (`STY:stylint/patterns.py#REGISTER_PATTERNS`): event-announcement phrasing scores >= 0.99; phrase edits move it <= 0.01; a register rewrite (label lines, question, fragments) scored ~0.46 instead of ~1.0.
 - Detector card limits: misses 74% of StealthGPT rewrites and 99% of DIPPER paraphrases; heavily edited text lands near 0.4; trained on 2017-2023 human text, no business/marketing copy, course material or technical documentation; quantized ONNX drifts up to 0.106 from PyTorch.
