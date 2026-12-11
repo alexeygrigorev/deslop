@@ -495,8 +495,27 @@ def apply_edits(text, edits):
     return tidy(text), applied + more
 
 
-FRAMING_IDEA_RE = re.compile(r"\b(?:maven|lightning lesson|free|\d+[- ]?minutes?|minute|hours?|format|platform|"
-                             r"live|demo|recording|online|zoom|hosted)\b", re.I)
+FRAMING_IDEA_RE = re.compile(r"\b(?:maven|lightning lesson|format|platform|hosted on|"
+                             r"free \d+[- ]?minutes?|\d+[- ]?minutes? (?:long|session|lesson)|live demo|demo live)\b", re.I)
+
+
+def deletion_only(old, new):
+    """Pre-clean only cuts: the new words are the old words in order with some removed, plus at most one
+    short glue word ("I built X at DTC" -> "DTC built X" is a rewrite, not a cut)."""
+    a = [w.strip(".,:;!?\"'()").lower() for w in old.split()]
+    b = [w.strip(".,:;!?\"'()").lower() for w in new.split()]
+    i, extra = 0, 0
+    for w in b:
+        j = i
+        while j < len(a) and a[j] != w:
+            j += 1
+        if j == len(a):  # not found later in the old text: an inserted word
+            extra += 1
+            if extra > 1 or len(w) > 4:
+                return False
+            continue
+        i = j + 1
+    return True
 
 
 def preclean(text, judge, scorer, rng, n=3):
@@ -519,9 +538,13 @@ def preclean(text, judge, scorer, rng, n=3):
     tried, cur, kept = [], text, []
     for e in pool:
         old, new = str(e.get("old", "")), str(e.get("new", ""))
-        if len(new.split()) > len(old.split()) - 1 and NL not in old.strip():
+        if (len(new.split()) > len(old.split()) - 1 or not deletion_only(old, new)) and NL not in old.strip():
             tried.append({"edits": [{"old": old, "new": new, "tell": e.get("tell", "")}], "ok": False,
                           "gates": {"cheap": {"not a removal": True}}})
+            continue
+        if old.strip().endswith(":") and not new.strip():  # deleting a list lead-in leaves a bare list
+            tried.append({"edits": [{"old": old, "new": new, "tell": e.get("tell", "")}], "ok": False,
+                          "gates": {"cheap": {"removes a list lead-in": True}}})
             continue
         cand, applied = apply_edits(cur, [e])
         applied = [a for a in applied if not a["tell"].endswith("(repeated)") and "(format line)" not in a["tell"]] or applied
@@ -631,6 +654,43 @@ def clean_sentence(c, sent):
     return c
 
 
+def best_aligned(out, sent, doc, s, e):
+    """The DPO model often returns the whole post instead of one sentence; take the output sentence that
+    best matches the target and is not just one of its neighbours copied back."""
+    import difflib
+    parts = [x.strip() for x in SENT_RE.findall(out.replace("\n", " ")) if x.strip()]
+    others = {doc[a:b].strip() for a, b in sentences(doc, 1) if (a, b) != (s, e)}
+    parts = [p for p in parts if p not in others]
+    if not parts:
+        return ""
+    return max(parts, key=lambda p: difflib.SequenceMatcher(None, p.lower(), sent.lower()).ratio())
+
+
+def sentence_candidates(doc, s, e, args):
+    """n rewrites of the sentence alone (what the DPO model was trained for) plus n/2 rewrites in context
+    (sentence marked in the post), aligned back to one sentence. Overlong outputs are dropped."""
+    sent = doc[s:e]
+    m_sent, u1 = mask_urls(sent)
+    m_doc, u2 = mask_urls(doc[:s] + "[[" + sent + "]]" + doc[e:])
+    jobs = [[{"role": "system", "content": SYSTEM}, {"role": "user", "content": m_sent}]] * args.n + \
+           [[{"role": "system", "content": SYSTEM}, {"role": "user", "content": LOCAL.format(post=m_doc)}]] * max(1, args.n // 2)
+    with ThreadPoolExecutor(len(jobs)) as ex:
+        outs = list(ex.map(lambda m: chat(args.url, args.model, m, 0.9, 600, {"min_p": 0.05}), jobs))
+    cands = []
+    for k, o in enumerate(outs):
+        if not o:
+            continue
+        o = unmask(o, u1 if k < args.n else u2)
+        if not re.search("[’‘“”]", doc):  # the model writes curly quotes; the posts use straight ones
+            o = o.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+        # headings the model adds ("## Memory Workshop") are dropped before picking the sentence
+        o = NL.join(l for l in o.split(NL) if l.strip() and not re.match(r"^\s{0,3}#{1,6}\s", l)).strip()
+        c = clean_sentence(o, sent) if k < args.n and NL not in o else best_aligned(o, sent, doc, s, e)
+        if c and len(c.split()) <= 2 * len(sent.split()) + 5:
+            cands.append(c)
+    return list(dict.fromkeys(cands))
+
+
 def try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, kind):
     """Gate candidates for doc[s:e]; return (new_doc, new_score, record) or (None, None, record)."""
     tells = known_tells(doc[s:e])
@@ -703,12 +763,7 @@ def local_edits(doc, args, judge, scorer, ideas, rng):
         (s, e), drop = min(zip(spans, drops), key=lambda x: (not known_tells(doc[x[0][0]:x[0][1]]), x[1]))
         sent = doc[s:e]
         tried.add(sent)
-        masked, urls = mask_urls(doc[:s] + "[[" + sent + "]]" + doc[e:])
-        prompt = LOCAL.format(post=masked)
-        msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
-        with ThreadPoolExecutor(args.n) as ex:
-            outs = list(ex.map(lambda _: chat(args.url, args.model, msgs, 0.9, 400, {"min_p": 0.05}), range(args.n)))
-        cands = list(dict.fromkeys(clean_sentence(unmask(o, urls), sent) for o in outs if o))
+        cands = sentence_candidates(doc, s, e, args)
         new, sc, rec = try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, "sentence")
         rec["deletion_score"] = round(drop, 3)
         steps.append(rec)
@@ -716,6 +771,8 @@ def local_edits(doc, args, judge, scorer, ideas, rng):
                       for c in rec["candidates"])
         print(f"   sentence {rec['result']:9s} {sent[:70]!r} {dict(why)}", flush=True)
         if new:
+            # do not edit the new sentence again in a later round
+            tried.update(new[a:b] for a, b in sentences(new) if new[a:b] not in doc)
             doc, base = new, sc
     return doc, base, steps
 
@@ -734,7 +791,8 @@ def paragraph_edits(doc, args, judge, scorer, ideas, rng):
     base = scorer.score([doc])[0]
     steps = []
     pars = doc.split("\n\n")
-    idx = [i for i, p in enumerate(pars) if is_prose(p)]
+    idx = [i for i, p in enumerate(pars) if is_prose(p)
+           and sum(len(q) for q in QUOTE_RE.findall(p)) < 0.5 * len(p)]  # a quoted prompt stays verbatim
     if not idx:
         return doc, base, steps
     drops = scorer.score(["\n\n".join(p for j, p in enumerate(pars) if j != i) for i in idx])

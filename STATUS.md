@@ -1,6 +1,6 @@
 # Status
 
-Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 11:10 CET.
+Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 15:25 CET.
 
 Goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
 
@@ -46,7 +46,7 @@ Next: read r4 and DPO r2 outputs (not just numbers), then DPO on r4; notes-to-te
 
 Result (strict, 10 worst posts): 8 changed, e.g. 0.99 -> 0.23, 0.94 -> 0.41, but low scores partly come from dropped substance; Alexey: the 0.23 version is "too transactional and boring". The detector rewards flat template text. Before/after page: https://claude.ai/artifact/GyhiQSUJe9eark7KjpJ2EW. Paragraph mode was paused (rewrote 0 of 1 paragraphs in post 1).
 
-Now: `scripts/deslop_gated.py` (subagent building): pre-clean the original (platform framing like "Lightning Lesson on Maven", lead-ins, filler), local sentence edits first, gates: content coverage judge, no invented facts, no new stylint violations, pairwise quality judge, then lower score. See PLAN.md "Objective, revised".
+Gated pipeline result (15:20): 15 of 56 edits accepted on 8 posts; best 0.98 -> 0.73, 0.91 -> 0.64; but accepted edits are still weak (dropping a final period games the detector; wordier rewrites pass the base-Qwen quality judge). Review set `gated-v6`. Next: block punctuation/format-only gains; stronger judge. Earlier note: `scripts/deslop_gated.py`: pre-clean the original (platform framing like "Lightning Lesson on Maven", lead-ins, filler), local sentence edits first, gates: content coverage judge, no invented facts, no new stylint violations, pairwise quality judge, then lower score. See PLAN.md "Objective, revised".
 
 ### 3. Highlighter
 
@@ -65,7 +65,7 @@ Next: v2 results against the gold set; retrain the tagger on v2 gain labels + ru
 
 ### 7. Review tool (Alexey, 2026-12-11)
 
-Status: built. Local app in `review/`: `uv run --project review review` from the repo root (opens http://localhost:8765, or the next free port; 8766 when 8765 is taken). Post view (before/after, highlights, word diff) and long-text view (aligned paragraphs, "changed only" filter). Comments on spans, paragraphs or whole versions go to `data_gold/comments.jsonl`; `uv run --project review python review/export.py` turns them into gold rows, preference pairs and tell candidates. Sets in `review/sets/`: `posts-strict-dpo-r1` (8 posts). Add the long-text set with `python review/build_set.py long data/long_twa_par.jsonl --name long-twa-r1` once the pgx1 run finishes.
+Status: built. Local app in `review/`: `uv run --project review review` from the repo root (opens http://localhost:8765, or the next free port; 8766 when 8765 is taken). Post view (before/after, highlights, word diff) and long-text view (aligned paragraphs, "changed only" filter). Comments on spans, paragraphs or whole versions go to `data_gold/comments.jsonl`; `uv run --project review python review/export.py` turns them into gold rows, preference pairs and tell candidates. Sets in `review/sets/`: `posts-strict-dpo-r1` (8), `fixable-pipeline-v2` (151), `fixable-frontier-v2` (10), `long-twa-fixable-v2` (5 long articles, windowed span fixes, paragraph view), `gated-v6` (8). Add the long-text set with `python review/build_set.py long data/long_twa_par.jsonl --name long-twa-r1` once the pgx1 run finishes.
 
 ### 4. Titles (Alexey, 2026-12-11)
 
