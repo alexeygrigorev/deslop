@@ -1,0 +1,28 @@
+slop score 0.977 (184 words, 1 window(s), scope posts); a signal, not a verdict: 22-29% of human Simple Wikipedia texts score above 0.2
+flagged: 0 by the detector, 1 by AI-tell rules; 2 house-style notes
+
+Every new agent session starts from zero. The agent forgets what the user told it yesterday, and stuffing the whole history into the prompt gets slow and expensive.
+
+On Monday, December 14, at 14:00 CET, I'm running a memory workshop at AI Shipping Labs. We build our own memory implementation for an agent, without a memory library: what to keep, what to summarize, and what to retrieve.
+
+In the workshop we will:
+
+- Look at short-term memory, the conversation and how to keep it within the context window
+- Summarize and compact long histories
+- [[2: Store facts about the user in long-term memory and retrieve them when they are relevant]]
+- See when memory helps and when it makes the agent worse
+- [[1: Check that memory actually improves answers]]
+
+You'll leave with an agent that remembers across sessions and a clear idea of which memory approach fits your project. You need Python, an LLM API key and basic RAG or agent experience. It runs for two hours. Members get the code and the recording afterwards.
+
+For AI Shipping Labs members. [[3: Details and registration: https://aishippinglabs.com/events/73/memory-workshop?utm_source=linkedin&utm_medium=organic_social]]
+
+Flagged (most score gain first):
+   1. [ tell ] p4: Check that memory actually improves answers
+        why: AI tell casual-filler-added: "actually"
+   2. [ style] p4: Store facts about the user in long-term memory and retrieve them when they are relevant
+        why: house style [contraction] 'they are' -> 'they're'
+   3. [ style] p6: Details and registration: https://aishippinglabs.com/events/73/memory-workshop?utm_source=linkedin&utm_medium=organic_social
+        why: house style [choppy-rhythm] 2 consecutive short sentences (5, 4 words)
+
+rule hits: 5 stylint, 1 catalog regex; time 51.5s (detector 50.4s)

@@ -1,0 +1,16 @@
+slop score 0.977 -> 0.947; 4 flagged, Claude proposed 3, applied 3, rejected 0
+
+  1. (stock phrase 'stuffing ... gets slow and expensive' with a tidy adjective pair; concrete verb, plainer cause and effect, window score -0.021)
+  - The agent forgets what the user told it yesterday, and stuffing the whole history into the prompt gets slow and expensive.
+  + The agent forgets what the user told it yesterday. If you put the whole history into the prompt, each call gets slower and costs more.
+
+  3. (expanded 'they are'; contraction, window score -0.002)
+  - Store facts about the user in long-term memory and retrieve them when they are relevant
+  + Store facts about the user in long-term memory and retrieve them when they're relevant
+
+  2. (filler 'actually'; drop filler, window score -0.004)
+  - Check that memory actually improves answers
+  + Check that memory improves answers
+
+claude: 3.8s, $0.048
+wrote examples/out/memory-workshop.fixed.md (total 55.9s)

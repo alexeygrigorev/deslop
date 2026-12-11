@@ -1,0 +1,19 @@
+[project]
+name = "unslop"
+version = "0.1.0"
+description = "Check and fix AI-sounding sentences in posts and drafts: deslop highlighter + Claude fixes under deterministic gates"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6"]
+
+[project.scripts]
+unslop = "unslop.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["unslop"]
+
+[tool.setuptools.package-data]
+unslop = ["tell_calibration.json"]

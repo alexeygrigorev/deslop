@@ -14,19 +14,26 @@ def load(p):
     return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
 
 
+def split_text(text, max_words=MAX_WORDS):
+    """Lists of consecutive paragraphs of text.split("\n\n"), each <= max_words unless one paragraph is longer."""
+    out, cur, n = [], [], 0
+    for p in text.split("\n\n") + [None]:
+        w = len(p.split()) if p is not None else 0
+        if cur and (p is None or n + w > max_words):
+            out.append(cur)
+            cur, n = [], 0
+        if p is not None:
+            cur.append(p)
+            n += w
+    return out
+
+
 def split(src, dst):
     out = []
     for r in load(src):
-        pars, cur, n, k = r["text"].split("\n\n"), [], 0, 0
-        for p in pars + [None]:
-            w = len(p.split()) if p is not None else 0
-            if cur and (p is None or n + w > MAX_WORDS):
-                out.append({"id": f"{r['id']}#{k}", "doc": r["id"], "k": k, "title": r.get("title", ""),
-                            "text": "\n\n".join(cur), "n_pars": len(cur)})
-                cur, n, k = [], 0, k + 1
-            if p is not None:
-                cur.append(p)
-                n += w
+        for k, cur in enumerate(split_text(r["text"])):
+            out.append({"id": f"{r['id']}#{k}", "doc": r["id"], "k": k, "title": r.get("title", ""),
+                        "text": "\n\n".join(cur), "n_pars": len(cur)})
     open(dst, "w", encoding="utf-8").write("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in out))
     print(f"{len(out)} windows")
 

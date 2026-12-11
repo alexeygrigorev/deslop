@@ -7,3 +7,5 @@ __pycache__/
 prellm_src/
 data_local/
 stylint_ro/
+unslop/unslop.egg-info/
+unslop/.venv/

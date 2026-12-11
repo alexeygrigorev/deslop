@@ -1,0 +1,134 @@
+slop score 0.576 -> 0.539; 28 flagged, Claude proposed 26, applied 20, rejected 6
+
+== paragraph 2 ==
+
+  6. (dash joining clauses, 'cut across people' stock phrase; two plain sentences, window score +0.006)
+  - Individual interview notes live in [interviews/](interviews/_index.md) - this file is for observations that cut across people.
+  + Individual interview notes are in [interviews/](interviews/_index.md). This file covers observations that apply to more than one person.
+
+  4. REJECTED by gate hedge:few (abstract brochure-style fragment with 'patterns noticed'; concrete subject, no 'patterns')
+  - Patterns noticed across community members that might be worth acting on.
+  x Things we noticed across several community members that might be worth acting on.
+
+== paragraph 4 ==
+
+  10. (contraction, window score -0.004)
+  - Jakob is not actively going through the course.
+  + Jakob isn't actively going through the course.
+
+== paragraph 5 ==
+
+  11. (contraction, window score -0.007)
+  - Alexey does not fully understand what Jakob's problem is.
+  + Alexey doesn't fully understand what Jakob's problem is.
+
+  12. (fix inverted order and dash, window score -0.023)
+  - What exactly is unclear, he has not been able to pull out of him so far - specifically where the blockers are.
+  + So far he hasn't been able to get Jakob to say what exactly is unclear and where the blockers are.
+
+== paragraph 6 ==
+
+  7. (drop filler 'literally', window score -0.016)
+  - One interesting thing Jakob said: he wants to understand everything literally.
+  + Jakob said something interesting: he wants to understand everything.
+
+  13. (contraction, window score -0.002)
+  - He does something, and until he understands it all, he does not move on.
+  + He does something, and until he understands it all, he doesn't move on.
+
+  14. (drop 'pattern', window score -0.008)
+  - If the same pattern shows up across community members, it is worth thinking about what to do about it.
+  + If more community members show the same thing, it's worth thinking about what to do about it.
+
+== paragraph 7 ==
+
+  15. (no dash, contractions, window score -0.012)
+  - You do not always need to dive deep into the details - it works, that is enough.
+  + You don't always need to go deep into the details. It works, and that's enough.
+
+  16. (split long sentence, window score +0.011)
+  - So it is interesting how such people can be helped, because it seems they waste time trying to understand everything thoroughly, and that is why they do not progress.
+  + So it's interesting how such people can be helped. It seems they waste time trying to understand everything thoroughly, and that's why they don't progress.
+
+== paragraph 8 ==
+
+  17. (drop 'pattern', window score +0.007)
+  - Valeriia can relate to this pattern.
+  + Valeriia can relate to this.
+
+  5. (meta-framing 'The core issue is that'; states the claim directly, window score -0.021)
+  - The core issue is that when a person tries to understand something deeply, they do not know what level of depth is needed.
+  + When a person tries to understand something deeply, they don't know what level of depth is needed.
+
+  18. (split long sentence, window score -0.022)
+  - For example, on one of their earlier calls Alexey and Valeriia discussed that an ML engineer does not need to dive into theory that deeply and know how to manually write gradient descent or anything like that.
+  + For example, on one of their earlier calls Alexey and Valeriia discussed that an ML engineer doesn't need to go that deep into theory. They don't need to know how to manually write gradient descent or anything like that.
+
+== paragraph 9 ==
+
+  20. (split long sentence, window score -0.024)
+  - Valeriia also thought Jakob would go through the course more actively, because he said he has experience with a previous course he had taken and this one would still be useful to him.
+  + Valeriia also thought Jakob would go through the course more actively. He said he has experience with a previous course he had taken and this one would still be useful to him.
+
+  8. (drop 'just', contraction, window score +0.006)
+  - Maybe he just has work right now (some days working, some days free) and he has not started the course yet.
+  + Maybe he has work right now (some days working, some days free) and hasn't started the course yet.
+
+  21. (contraction, window score -0.001)
+  - We will see.
+  + We'll see.
+
+== paragraph 11 ==
+
+  22. (contractions, window score -0.087)
+  - Valeriia also could not get Jakob to say specifically what is unclear to him.
+  + Valeriia also couldn't get Jakob to say specifically what's unclear to him.
+
+  23. (split, contraction, window score -0.009)
+  - He explained that he knows some historical facts and some theory about computers, but about everything else he said he does not know where he wants to start.
+  + He explained that he knows some historical facts and some theory about computers. About everything else, he said he doesn't know where he wants to start.
+
+== paragraph 12 ==
+
+  1. (stiff broken construction: long parenthetical, a list of three 'here is' clauses, a dangling 'this and this and this' tail, and filler 'just'; split, drop dangling tail and filler, window score +0.001)
+  - Not a plan exactly, but the site already has a Learning Path (maybe adapt that Learning Path for him, or just sketch the general picture: here is what you can aim for, here is where you are now, and here is what you need to know) this and this and this.
+  + Not a plan exactly. The site already has a Learning Path, so maybe adapt it for him or sketch the general picture: what you can aim for, where you are now, and what you need to know.
+
+== paragraph 13 ==
+
+  24. (fix 'a abstract', contraction, window score -0.029)
+  - The site currently says, for example, "you know Python", and that is a abstract concept.
+  + The site currently says, for example, "you know Python", and that's an abstract concept.
+
+  25. (contraction, plainer, window score +0.012)
+  - It is not clear to newcomers at what level each of these skills needs to be held.
+  + It isn't clear to newcomers what level each of these skills needs to be at.
+
+  9. REJECTED by gate score_up:+0.093 (drop 'super' and the dash)
+  - Should you know algorithms super well and be able to solve algorithm problems, or something else - write functions, write tests?
+  x Should you know algorithms well and be able to solve algorithm problems, or something else, like writing functions and tests?
+
+== paragraph 15 ==
+
+  26. REJECTED by gate hedge:may (split 67-word sentence)
+  - Another idea: if there are more people like Jakob who do not know anything about the role, or know little, there is a lot of information on the internet saying "you must learn this, you must learn that", but it feels like there is no expert or person who knows the field saying "you should know this at this level, and that one at a different level".
+  x Another idea: there may be more people like Jakob who don't know anything about the role, or know little. There's a lot of information on the internet saying "you must learn this, you must learn that". But it feels like there's no expert or person who knows the field saying "you should know this at this level, and that one at a different level".
+
+== paragraph 16 ==
+
+  3. REJECTED by gate hedge:may,maybe (vague hedged opener 'Possibly it would be interesting'; direct statement, hedge kept)
+  - Possibly it would be interesting to make a Lightning Lesson for such people.
+  x A Lightning Lesson for these people might be interesting.
+
+  28. REJECTED by gate hedge:roughly (drop colon construction)
+  - It would also help to have some rough forecast: if you start from zero, roughly how much time you need to spend learning to reach a level where you can work.
+  x It would also help to have some rough forecast of how much time you need to spend learning to reach a level where you can work if you start from zero.
+
+== paragraph 17 ==
+
+  2. REJECTED by gate score_up:+0.031 (stiff phrasing 'not such beginners' plus 'the role itself'; plainer subject and verb)
+  - This might also be useful for people who are not such beginners on the technical side but still know little about the role itself.
+  x People who aren't complete beginners technically but still know little about the role might also find it useful.
+
+claude: 28.7s, $0.171
+wrote examples/out/community-observations-draft.fixed.md (total 157.5s)

@@ -1,0 +1,22 @@
+slop score 0.939 (191 words, 1 window(s), scope posts); a signal, not a verdict: 22-29% of human Simple Wikipedia texts score above 0.2
+flagged: 1 by the detector, 0 by AI-tell rules; 1 house-style notes
+
+I built a small replacement for Slido for our live events at DataTalksClub.
+
+The first version had to work for two people. An attendee opens a link, asks a question and votes on other questions. The host opens the same room in presentation mode and sees which questions have the most votes.
+
+For a project like this, I give the coding agent one piece at a time. First it has to get an attendee's question from the form into the room. Then I can check voting with two browser sessions. [[1: Once those work, I can ask it to build the host view and check that I can actually use it during a live stream.]]
+
+That gives me a test I can run against the deployed app. I open the public room from another browser, ask a question and check what the host sees.
+
+We now use DataQnA for courses, webinars and podcasts. For a course, we keep one room open from the first Q&A through office hours. Learners can bookmark the link and use it again next week.
+
+[[2: The code is here if you want to see how it works: https://github.com/DataTalksClub/dataqna]]
+
+Flagged (most score gain first):
+   1. [+0.038] p3: Once those work, I can ask it to build the host view and check that I can actually use it during a live stream.
+        why: detector: rewriting "I can ask it to build the host view" lowers the score by 0.038; AI tell casual-filler-added: "actually"
+   2. [ style] p6: The code is here if you want to see how it works: https://github.com/DataTalksClub/dataqna
+        why: house style [bare-url] bare URL in prose
+
+rule hits: 2 stylint, 1 catalog regex; time 31.2s (detector 30.3s)

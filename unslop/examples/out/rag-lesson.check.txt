@@ -1,0 +1,24 @@
+slop score 0.954 (115 words, 1 window(s), scope posts); a signal, not a verdict: 22-29% of human Simple Wikipedia texts score above 0.2
+flagged: 2 by the detector, 0 by AI-tell rules; 1 house-style notes
+
+My FAQ bot once filed a real question under the wrong course module.
+
+[[2: On Friday 18 December 2026 at 17:00 CET (11:00 AM ET), I'll show how I turned that mistake into a regression test in a free 60 minute Lightning Lesson on Maven: Can You Trust Your RAG?]]
+
+I'll cover how to:
+
+- Reproduce a real RAG failure. Use a misfiled FAQ question to pinpoint exactly what the answer got wrong.
+- [[1: Turn the failure into a regression eval.]] Specify the expected result so the same mistake fails the test next time.
+- Test the prompt change before shipping. Run the full suite to see what improved and what broke elsewhere.
+
+[[3: Register here: https://maven.com/p/d65298/can-you-trust-your-rag]]
+
+Flagged (most score gain first):
+   1. [+0.038] p4: Turn the failure into a regression eval.
+        why: detector: rewriting the whole sentence lowers the score by 0.038
+   2. [+0.036] p2: On Friday 18 December 2026 at 17:00 CET (11:00 AM ET), I'll show how I turned that mistake into a regression test in a free 60 minute Lightning Lesson on Maven: Can You Trust Your RAG?
+        why: detector: rewriting "turned that mistake into a regression test in a free 60 minute Lightning Lesson on Maven" lowers the score by 0.036; AI tell [prose-question] question in prose; house style [long-clause-likely] sentence has 36 words and 1 comma, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+   3. [ style] p5: Register here: https://maven.com/p/d65298/can-you-trust-your-rag
+        why: house style [bare-url] bare URL in prose
+
+rule hits: 3 stylint, 0 catalog regex; time 37.0s (detector 36.1s)

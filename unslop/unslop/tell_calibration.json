@@ -1,0 +1,772 @@
+{
+ "reach-for-metaphor": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "count-list": {
+  "wiki_per_1k": 0.561,
+  "ai_per_1k": 1.467,
+  "ratio": 2.48
+ },
+ "borrowed-authority": {
+  "wiki_per_1k": 0.01,
+  "ai_per_1k": 0.0,
+  "ratio": 0.83
+ },
+ "rhythm": {
+  "wiki_per_1k": 0.027,
+  "ai_per_1k": 0.0,
+  "ratio": 0.65
+ },
+ "quote-punctuation": {
+  "wiki_per_1k": 0.931,
+  "ai_per_1k": 1.956,
+  "ratio": 2.04
+ },
+ "deliberately": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "hype-words": {
+  "wiki_per_1k": 0.132,
+  "ai_per_1k": 0.0,
+  "ratio": 0.27
+ },
+ "cleft-is-what-lets": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "trick": {
+  "wiki_per_1k": 0.02,
+  "ai_per_1k": 0.163,
+  "ratio": 3.05
+ },
+ "harden": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "copula-avoidance": {
+  "wiki_per_1k": 0.044,
+  "ai_per_1k": 0.0,
+  "ratio": 0.53
+ },
+ "wired": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "banned-opener": {
+  "wiki_per_1k": 0.06,
+  "ai_per_1k": 0.0,
+  "ratio": 0.46
+ },
+ "loose": {
+  "wiki_per_1k": 0.016,
+  "ai_per_1k": 0.0,
+  "ratio": 0.76
+ },
+ "at-once": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.163,
+  "ratio": 3.73
+ },
+ "bare-url": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 5.704,
+  "ratio": 98.31
+ },
+ "smart-quotes": {
+  "wiki_per_1k": 1.984,
+  "ai_per_1k": 0.0,
+  "ratio": 0.02
+ },
+ "manufactured-decisiveness": {
+  "wiki_per_1k": 0.021,
+  "ai_per_1k": 0.0,
+  "ratio": 0.7
+ },
+ "the-a-option-is": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "vibrant": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "emoji-bullet": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 3.422,
+  "ratio": 69.45
+ },
+ "importantly-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "bet-framing": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "carry-metaphor": {
+  "wiki_per_1k": 0.213,
+  "ai_per_1k": 0.0,
+  "ratio": 0.19
+ },
+ "em-dash": {
+  "wiki_per_1k": 1.735,
+  "ai_per_1k": 14.993,
+  "ratio": 8.43
+ },
+ "italic": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 3.096,
+  "ratio": 59.54
+ },
+ "contract": {
+  "wiki_per_1k": 0.09,
+  "ai_per_1k": 0.0,
+  "ratio": 0.36
+ },
+ "lock-in": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "what-improved-what-broke": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 0.326,
+  "ratio": 7.52
+ },
+ "throat-clearing-announcement": {
+  "wiki_per_1k": 0.006,
+  "ai_per_1k": 0.326,
+  "ratio": 6.75
+ },
+ "neither-nor": {
+  "wiki_per_1k": 0.02,
+  "ai_per_1k": 0.0,
+  "ratio": 0.72
+ },
+ "content-as-actor": {
+  "wiki_per_1k": 0.08,
+  "ai_per_1k": 0.815,
+  "ratio": 6.67
+ },
+ "prose-question": {
+  "wiki_per_1k": 0.099,
+  "ai_per_1k": 7.823,
+  "ratio": 52.67
+ },
+ "halves": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "twist": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "banned-word": {
+  "wiki_per_1k": 1.633,
+  "ai_per_1k": 1.467,
+  "ratio": 0.9
+ },
+ "signal": {
+  "wiki_per_1k": 0.072,
+  "ai_per_1k": 0.0,
+  "ratio": 0.41
+ },
+ "the-part-placeholder": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "stiff-formal-wording": {
+  "wiki_per_1k": 0.006,
+  "ai_per_1k": 0.0,
+  "ratio": 0.9
+ },
+ "robust": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "remarkably": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "suddenly": {
+  "wiki_per_1k": 0.02,
+  "ai_per_1k": 0.0,
+  "ratio": 0.72
+ },
+ "pattern": {
+  "wiki_per_1k": 0.05,
+  "ai_per_1k": 0.489,
+  "ratio": 5.4
+ },
+ "pin-verb": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "meta-framing": {
+  "wiki_per_1k": 0.05,
+  "ai_per_1k": 0.163,
+  "ratio": 2.14
+ },
+ "survive": {
+  "wiki_per_1k": 0.101,
+  "ai_per_1k": 0.0,
+  "ratio": 0.33
+ },
+ "idiom-or-metaphor-for-literal": {
+  "wiki_per_1k": 0.011,
+  "ai_per_1k": 0.163,
+  "ratio": 3.47
+ },
+ "navigate": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "turned-mistake-into": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 0.163,
+  "ratio": 4.26
+ },
+ "past-tense-fragment": {
+  "wiki_per_1k": 0.227,
+  "ai_per_1k": 0.0,
+  "ratio": 0.18
+ },
+ "tapestry": {
+  "wiki_per_1k": 0.01,
+  "ai_per_1k": 0.0,
+  "ratio": 0.83
+ },
+ "surviving": {
+  "wiki_per_1k": 0.024,
+  "ai_per_1k": 0.0,
+  "ratio": 0.67
+ },
+ "the-a-result-is": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "not-only-but-also": {
+  "wiki_per_1k": 0.011,
+  "ai_per_1k": 0.0,
+  "ratio": 0.81
+ },
+ "question-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.652,
+  "ratio": 13.28
+ },
+ "vague-association": {
+  "wiki_per_1k": 0.105,
+  "ai_per_1k": 0.0,
+  "ratio": 0.32
+ },
+ "exclamation-marks": {
+  "wiki_per_1k": 0.169,
+  "ai_per_1k": 1.304,
+  "ratio": 6.18
+ },
+ "anaphoric-no": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 0.163,
+  "ratio": 4.26
+ },
+ "fuel-verb": {
+  "wiki_per_1k": 0.067,
+  "ai_per_1k": 0.0,
+  "ratio": 0.43
+ },
+ "trapped": {
+  "wiki_per_1k": 0.027,
+  "ai_per_1k": 0.0,
+  "ratio": 0.65
+ },
+ "empower": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "bite": {
+  "wiki_per_1k": 0.014,
+  "ai_per_1k": 0.0,
+  "ratio": 0.78
+ },
+ "hedge-stacking": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "emphasize": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "double-hyphen": {
+  "wiki_per_1k": 0.408,
+  "ai_per_1k": 0.0,
+  "ratio": 0.11
+ },
+ "one-of-these-vague-list-lead-in": {
+  "wiki_per_1k": 0.014,
+  "ai_per_1k": 0.0,
+  "ratio": 0.78
+ },
+ "gerund-opener": {
+  "wiki_per_1k": 0.04,
+  "ai_per_1k": 0.0,
+  "ratio": 0.56
+ },
+ "enhance": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "semicolon": {
+  "wiki_per_1k": 1.046,
+  "ai_per_1k": 0.326,
+  "ratio": 0.34
+ },
+ "humanizer-ai-words": {
+  "wiki_per_1k": 0.033,
+  "ai_per_1k": 0.326,
+  "ratio": 4.55
+ },
+ "label-colon": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "redundant-recap": {
+  "wiki_per_1k": 0.011,
+  "ai_per_1k": 0.0,
+  "ratio": 0.81
+ },
+ "moreover-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "brochure-place-language": {
+  "wiki_per_1k": 0.023,
+  "ai_per_1k": 0.0,
+  "ratio": 0.69
+ },
+ "ai-style-vocabulary": {
+  "wiki_per_1k": 0.161,
+  "ai_per_1k": 0.163,
+  "ratio": 1.01
+ },
+ "gendered-generic-referent": {
+  "wiki_per_1k": 0.023,
+  "ai_per_1k": 0.0,
+  "ratio": 0.69
+ },
+ "notably-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "hardens": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "really": {
+  "wiki_per_1k": 0.064,
+  "ai_per_1k": 0.489,
+  "ratio": 4.73
+ },
+ "additionally-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "angle": {
+  "wiki_per_1k": 0.031,
+  "ai_per_1k": 0.0,
+  "ratio": 0.62
+ },
+ "worth-gerund": {
+  "wiki_per_1k": 0.006,
+  "ai_per_1k": 0.163,
+  "ratio": 3.82
+ },
+ "hand-verb": {
+  "wiki_per_1k": 0.192,
+  "ai_per_1k": 0.652,
+  "ratio": 2.9
+ },
+ "realm": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "bold": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 12.386,
+  "ratio": 248.72
+ },
+ "honestly": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.326,
+  "ratio": 7.31
+ },
+ "colon-inline": {
+  "wiki_per_1k": 0.067,
+  "ai_per_1k": 0.326,
+  "ratio": 3.22
+ },
+ "consequently-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "the-a-below": {
+  "wiki_per_1k": 0.024,
+  "ai_per_1k": 0.0,
+  "ratio": 0.67
+ },
+ "kick-in-kick-off": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.0,
+  "ratio": 0.88
+ },
+ "surprisingly": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "rule-of-three-rhythm": {
+  "wiki_per_1k": 2.496,
+  "ai_per_1k": 2.282,
+  "ratio": 0.92
+ },
+ "seamless": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "stock-phrases": {
+  "wiki_per_1k": 0.162,
+  "ai_per_1k": 0.326,
+  "ratio": 1.77
+ },
+ "prestige-outlet-list": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "landscape": {
+  "wiki_per_1k": 0.047,
+  "ai_per_1k": 0.0,
+  "ratio": 0.52
+ },
+ "internal-positioning": {
+  "wiki_per_1k": 0.017,
+  "ai_per_1k": 0.0,
+  "ratio": 0.75
+ },
+ "the-question-issue-framing": {
+  "wiki_per_1k": 0.01,
+  "ai_per_1k": 0.163,
+  "ratio": 3.55
+ },
+ "slang-register-added": {
+  "wiki_per_1k": 0.057,
+  "ai_per_1k": 0.0,
+  "ratio": 0.47
+ },
+ "the-a-aim-is": {
+  "wiki_per_1k": 0.006,
+  "ai_per_1k": 0.0,
+  "ratio": 0.9
+ },
+ "trailing-abstract-gerund": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "for-good-permanently": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "repeated-and": {
+  "wiki_per_1k": 0.88,
+  "ai_per_1k": 0.326,
+  "ratio": 0.4
+ },
+ "honest": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.326,
+  "ratio": 6.58
+ },
+ "unlock": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "trap": {
+  "wiki_per_1k": 0.082,
+  "ai_per_1k": 0.0,
+  "ratio": 0.38
+ },
+ "dotted-word-emphasis": {
+  "wiki_per_1k": 0.027,
+  "ai_per_1k": 0.0,
+  "ratio": 0.65
+ },
+ "has-none": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "crucial": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.0,
+  "ratio": 0.88
+ },
+ "buy-transactional-metaphor": {
+  "wiki_per_1k": 0.006,
+  "ai_per_1k": 0.0,
+  "ratio": 0.9
+ },
+ "gap": {
+  "wiki_per_1k": 0.021,
+  "ai_per_1k": 0.163,
+  "ratio": 2.99
+ },
+ "predicative-hyphenated-compound": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.0,
+  "ratio": 0.88
+ },
+ "faithful": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "wire": {
+  "wiki_per_1k": 0.021,
+  "ai_per_1k": 0.0,
+  "ratio": 0.7
+ },
+ "placeholder-tokens": {
+  "wiki_per_1k": 0.021,
+  "ai_per_1k": 0.163,
+  "ratio": 2.99
+ },
+ "middle-dot-fact-line": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 0.163,
+  "ratio": 4.26
+ },
+ "makes-concrete": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "bustling": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "furthermore-opener": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "car-travel-verbs": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.0,
+  "ratio": 0.92
+ },
+ "tables": {
+  "wiki_per_1k": 8.492,
+  "ai_per_1k": 4.889,
+  "ratio": 0.58
+ },
+ "point-to-metaphor": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "showcase": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.0,
+  "ratio": 0.88
+ },
+ "basically": {
+  "wiki_per_1k": 0.009,
+  "ai_per_1k": 0.0,
+  "ratio": 0.85
+ },
+ "shape": {
+  "wiki_per_1k": 0.104,
+  "ai_per_1k": 0.0,
+  "ratio": 0.33
+ },
+ "mirror": {
+  "wiki_per_1k": 0.028,
+  "ai_per_1k": 0.0,
+  "ratio": 0.64
+ },
+ "cleft-this-is-where": {
+  "wiki_per_1k": 0.016,
+  "ai_per_1k": 0.0,
+  "ratio": 0.76
+ },
+ "padding-qualifiers": {
+  "wiki_per_1k": 0.007,
+  "ai_per_1k": 0.0,
+  "ratio": 0.88
+ },
+ "itself": {
+  "wiki_per_1k": 0.129,
+  "ai_per_1k": 0.163,
+  "ratio": 1.19
+ },
+ "evidence": {
+  "wiki_per_1k": 0.077,
+  "ai_per_1k": 0.163,
+  "ratio": 1.68
+ },
+ "foster": {
+  "wiki_per_1k": 0.013,
+  "ai_per_1k": 0.0,
+  "ratio": 0.8
+ },
+ "inspect": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "vague-evaluative-adjective": {
+  "wiki_per_1k": 0.092,
+  "ai_per_1k": 0.163,
+  "ratio": 1.5
+ },
+ "contraction": {
+  "wiki_per_1k": 4.225,
+  "ai_per_1k": 0.326,
+  "ratio": 0.09
+ },
+ "banned-phrase": {
+  "wiki_per_1k": 0.048,
+  "ai_per_1k": 0.163,
+  "ratio": 2.17
+ },
+ "the-a-pattern-is": {
+  "wiki_per_1k": 0.001,
+  "ai_per_1k": 0.0,
+  "ratio": 0.97
+ },
+ "underneath": {
+  "wiki_per_1k": 0.016,
+  "ai_per_1k": 0.0,
+  "ratio": 0.76
+ },
+ "land-verb": {
+  "wiki_per_1k": 0.142,
+  "ai_per_1k": 0.326,
+  "ratio": 1.96
+ },
+ "love": {
+  "wiki_per_1k": 0.233,
+  "ai_per_1k": 0.326,
+  "ratio": 1.33
+ },
+ "post-banned-words": {
+  "wiki_per_1k": 3.459,
+  "ai_per_1k": 5.704,
+  "ratio": 1.64
+ },
+ "dash-parenthetical": {
+  "wiki_per_1k": 0.091,
+  "ai_per_1k": 0.978,
+  "ratio": 7.29
+ },
+ "trailing-word-emphasis": {
+  "wiki_per_1k": 0.291,
+  "ai_per_1k": 0.163,
+  "ratio": 0.62
+ },
+ "very": {
+  "wiki_per_1k": 1.141,
+  "ai_per_1k": 0.163,
+  "ratio": 0.18
+ },
+ "box": {
+  "wiki_per_1k": 0.095,
+  "ai_per_1k": 0.326,
+  "ratio": 2.59
+ },
+ "cleft": {
+  "wiki_per_1k": 0.028,
+  "ai_per_1k": 0.0,
+  "ratio": 0.64
+ },
+ "here-is-a": {
+  "wiki_per_1k": 0.004,
+  "ai_per_1k": 0.326,
+  "ratio": 6.93
+ },
+ "wrinkle": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "non-negotiable": {
+  "wiki_per_1k": 0.0,
+  "ai_per_1k": 0.163,
+  "ratio": 4.26
+ },
+ "prose": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "speaks-to": {
+  "wiki_per_1k": 0.01,
+  "ai_per_1k": 0.0,
+  "ratio": 0.83
+ },
+ "casual-filler-added": {
+  "wiki_per_1k": 0.838,
+  "ai_per_1k": 4.4,
+  "ratio": 5.01
+ },
+ "en-dash": {
+  "wiki_per_1k": 1.346,
+  "ai_per_1k": 0.326,
+  "ratio": 0.27
+ },
+ "paradigm": {
+  "wiki_per_1k": 0.003,
+  "ai_per_1k": 0.0,
+  "ratio": 0.95
+ },
+ "knowledge-limit-disclaimer": {
+  "wiki_per_1k": 0.011,
+  "ai_per_1k": 0.0,
+  "ratio": 0.81
+ }
+}

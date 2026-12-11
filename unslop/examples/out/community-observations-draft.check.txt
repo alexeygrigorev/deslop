@@ -1,0 +1,99 @@
+slop score 0.576 (840 words, 3 window(s), scope articles); a signal, not a verdict: 22-29% of human Simple Wikipedia texts score above 0.2
+flagged: 5 by the detector, 3 by AI-tell rules; 20 house-style notes
+
+== paragraphs 1-7 (window score 0.576) ==
+# Community Observations
+
+Patterns noticed across community members that might be worth acting on. [[1: Individual interview notes live in [interviews/](interviews/_index.md) - this file is for observations that cut across people.]]
+
+## Perfectionism and needing to understand everything
+
+[[9: Jakob is not actively going through the course.]] From what Alexey could tell, Jakob has already taken some other course, and what Alexey has made so far is too basic for him. Alexey told him more modules are coming, so it will be interesting to get Jakob's feedback on those.
+
+Jakob said some courses he has already done, so for him... [[10: Alexey does not fully understand what Jakob's problem is.]] [[11: What exactly is unclear, he has not been able to pull out of him so far - specifically where the blockers are.]]
+
+[[6: One interesting thing Jakob said: he wants to understand everything literally.]] [[12: He does something, and until he understands it all, he does not move on.]] That might be exactly the problem. Jakob is probably not the only person like this - others exist too. [[13: If the same pattern shows up across community members, it is worth thinking about what to do about it.]] Some kind of perfectionism, or, if not perfectionism, then a strong desire to understand everything before moving forward.
+
+Alexey's own philosophy is different. [[14: You do not always need to dive deep into the details - it works, that is enough.]] That is at least his philosophy. [[15: So it is interesting how such people can be helped, because it seems they waste time trying to understand everything thoroughly, and that is why they do not progress.]] He has a suspicion that this is exactly Jakob's problem.
+   1. [+0.093] p2: Individual interview notes live in [interviews/](interviews/_index.md) - this file is for observations that cut across people.
+        why: detector: rewriting "this file is for observations that cut across people" lowers the score by 0.093
+   9. [ style] p4: Jakob is not actively going through the course.
+        why: house style [contraction] 'is not' -> 'isn't'
+  10. [ style] p5: Alexey does not fully understand what Jakob's problem is.
+        why: house style [contraction] 'does not' -> 'doesn't'
+  11. [ style] p5: What exactly is unclear, he has not been able to pull out of him so far - specifically where the blockers are.
+        why: house style [contraction] 'has not' -> 'hasn't'
+   6. [ tell ] p6: One interesting thing Jakob said: he wants to understand everything literally.
+        why: AI tell casual-filler-added: "literally"; house style [contraction] 'it is' -> 'it's'
+  12. [ style] p6: He does something, and until he understands it all, he does not move on.
+        why: house style [contraction] 'does not' -> 'doesn't'
+  13. [ style] p6: If the same pattern shows up across community members, it is worth thinking about what to do about it.
+        why: house style post-banned-words: "pattern"; house style [banned-word] 'pattern' - drop the word
+  14. [ style] p7: You do not always need to dive deep into the details - it works, that is enough.
+        why: house style [contraction] 'it is' -> 'it's'; house style [contraction] 'that is' -> 'that's'; house style [contraction] 'do not' -> 'don't'
+  15. [ style] p7: So it is interesting how such people can be helped, because it seems they waste time trying to understand everything thoroughly, and that is why they do not progress.
+        why: house style [long-clause-likely] sentence has 29 words and 2 commas, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+
+== paragraphs 8-13 (window score 0.251) ==
+[[16: Valeriia can relate to this pattern.]] [[3: The core issue is that when a person tries to understand something deeply, they do not know what level of depth is needed.]] [[17: For example, on one of their earlier calls Alexey and Valeriia discussed that an ML engineer does not need to dive into theory that deeply and know how to manually write gradient descent or anything like that.]] Valeriia used to think that was required to get hired. [[18: When a person first enters a field, they have no understanding of how deeply each concept and framework needs to be understood, or what is required on the job.]]
+
+[[19: Valeriia also thought Jakob would go through the course more actively, because he said he has experience with a previous course he had taken and this one would still be useful to him.]] [[7: Maybe he just has work right now (some days working, some days free) and he has not started the course yet.]] [[20: We will see.]]
+
+## No clear picture of the role
+
+[[21: Valeriia also could not get Jakob to say specifically what is unclear to him.]] [[22: He explained that he knows some historical facts and some theory about computers, but about everything else he said he does not know where he wants to start.]]
+
+It might be useful for him, including for the perfectionism, to build on the AI Engineer Role research Alexey did. Maybe based on that, put together some kind of plan. [[4: Not a plan exactly, but the site already has a Learning Path (maybe adapt that Learning Path for him, or just sketch the general picture: here is what you can aim for, here is where you are now, and here is what you need to know) this and this and this.]]
+
+[[23: The site currently says, for example, "you know Python", and that is a abstract concept.]] What exactly should you know? [[8: Should you know algorithms super well and be able to solve algorithm problems, or something else - write functions, write tests?]] [[24: It is not clear to newcomers at what level each of these skills needs to be held.]]
+   3. [+0.062] p8: The core issue is that when a person tries to understand something deeply, they do not know what level of depth is needed.
+        why: detector: rewriting "when a person tries to understand something deeply, they do not know what level of depth is needed" lowers the score by 0.062; house style [meta-framing] meta-framing 'The core issue is that': the writer announces the shape of the claim ('here comes an advantage / limitation / insight / trick') instead of just stating it; house style [contraction] 'what is' -> 'what's'; house style [contraction] 'do not' -> 'don't'
+   4. [+0.049] p12: Not a plan exactly, but the site already has a Learning Path (maybe adapt that Learning Path for him, or just sketch the general picture: here is what you can aim for, here is where you are now, and here is what you need to know) this and this and this.
+        why: detector: rewriting "can aim" lowers the score by 0.049; AI tell casual-filler-added: "just"; house style [repeated-and] polysyndetic chain 'this and this and this': three or more items joined by 'and' instead of commas; house style [contraction] 'here is' -> 'here's'; house style [long-clause-likely] sentence has 51 words and 4 commas, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+  16. [ style] p8: Valeriia can relate to this pattern.
+        why: house style post-banned-words: "pattern"; house style [banned-word] 'pattern' - drop the word
+  17. [ style] p8: For example, on one of their earlier calls Alexey and Valeriia discussed that an ML engineer does not need to dive into theory that deeply and know how to manually write gradient descent or anything like that.
+        why: house style [contraction] 'does not' -> 'doesn't'; house style [long-clause-likely] sentence has 37 words and 1 comma, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+  18. [ style] p8: When a person first enters a field, they have no understanding of how deeply each concept and framework needs to be understood, or what is required on the job.
+        why: house style [long-list-likely] sentence has 29 words and 2 commas, and the commas look like enumeration (colon or 'and X' closer)
+  19. [ style] p9: Valeriia also thought Jakob would go through the course more actively, because he said he has experience with a previous course he had taken and this one would still be useful to him.
+        why: house style [long-clause-likely] sentence has 33 words and 1 comma, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+   7. [ tell ] p9: Maybe he just has work right now (some days working, some days free) and he has not started the course yet.
+        why: AI tell casual-filler-added: "just"; house style [contraction] 'has not' -> 'hasn't'
+  20. [ style] p9: We will see.
+        why: house style [contraction] 'We will' -> 'we'll'
+  21. [ style] p11: Valeriia also could not get Jakob to say specifically what is unclear to him.
+        why: house style [contraction] 'what is' -> 'what's'; house style [contraction] 'could not' -> 'couldn't'
+  22. [ style] p11: He explained that he knows some historical facts and some theory about computers, but about everything else he said he does not know where he wants to start.
+        why: house style [contraction] 'does not' -> 'doesn't'; house style [long-clause-likely] sentence has 28 words and 1 comma, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+  23. [ style] p13: The site currently says, for example, "you know Python", and that is a abstract concept.
+        why: house style [contraction] 'It is' -> 'it's'; house style [contraction] 'that is' -> 'that's'
+   8. [ tell ] p13: Should you know algorithms super well and be able to solve algorithm problems, or something else - write functions, write tests?
+        why: AI tell casual-filler-added: "super"
+  24. [ style] p13: It is not clear to newcomers at what level each of these skills needs to be held.
+        why: house style [contraction] 'is not' -> 'isn't'
+
+== paragraphs 14-18 (window score 0.249) ==
+## Idea: Lightning Lesson on the depth of skills needed
+
+[[25: Another idea: if there are more people like Jakob who do not know anything about the role, or know little, there is a lot of information on the internet saying "you must learn this, you must learn that", but it feels like there is no expert or person who knows the field saying "you should know this at this level, and that one at a different level".]] The work is about building products, and to build products you need to understand this, this, and this.
+
+[[2: Possibly it would be interesting to make a Lightning Lesson for such people.]] It seems hard for newcomers to understand the depth of skills needed at the initial stage. [[26: And then, depending on the company (startup or large company) the skills they want from you will probably also differ.]] [[27: It would also help to have some rough forecast: if you start from zero, roughly how much time you need to spend learning to reach a level where you can work.]] [[5: Of course this is individual, but even an approximate estimate would help.]]
+
+[[28: This might also be useful for people who are not such beginners on the technical side but still know little about the role itself.]]
+
+## Sources
+   2. [+0.090] p16: Possibly it would be interesting to make a Lightning Lesson for such people.
+        why: detector: rewriting the whole sentence lowers the score by 0.090
+   5. [+0.040] p16: Of course this is individual, but even an approximate estimate would help.
+        why: detector: rewriting "even an approximate estimate would help" lowers the score by 0.040
+  25. [ style] p15: Another idea: if there are more people like Jakob who do not know anything about the role, or know little, there is a lot of information on the internet saying "you must learn this, you must learn that", but it feels like there is no expert or person who knows the field saying "you should know this at this level, and that one at a different level".
+        why: house style [contraction] 'there is' -> 'there's'; house style [contraction] 'do not' -> 'don't'; house style [long-clause-likely] sentence has 67 words and 5 commas, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+  26. [ style] p16: And then, depending on the company (startup or large company) the skills they want from you will probably also differ.
+        why: house style [contraction] 'you will' -> 'you'll'
+  27. [ style] p16: It would also help to have some rough forecast: if you start from zero, roughly how much time you need to spend learning to reach a level where you can work.
+        why: house style [long-clause-likely] sentence has 31 words and 1 comma, and the commas look like clause boundaries (subordinating conjunction, chain of actions, or mixed subjects)
+  28. [ style] p17: This might also be useful for people who are not such beginners on the technical side but still know little about the role itself.
+        why: house style [contraction] 'are not' -> 'aren't'; house style [banned-word] 'itself' - use sparingly
+
+rule hits: 52 stylint, 6 catalog regex; time 138.4s (detector 137.4s)

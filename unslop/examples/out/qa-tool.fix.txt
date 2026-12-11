@@ -1,0 +1,16 @@
+slop score 0.939 -> 0.884; 3 flagged, Claude proposed 3, applied 2, rejected 1
+
+  1. (filler 'actually' and a long chained sentence with template rhythm; drops filler, splits the steps, window score -0.037)
+  - Once those work, I can ask it to build the host view and check that I can actually use it during a live stream.
+  + Once those work, I can ask it for the host view. Then I check that I can use it during a live stream.
+
+  2. (vague pointer 'That' with abstract framing; names what gives the test, window score -0.028)
+  - That gives me a test I can run against the deployed app.
+  + Building it piece by piece gives me a test I can run against the deployed app.
+
+  3. REJECTED by gate cosmetic (bare URL; wraps the link)
+  - The code is here if you want to see how it works: https://github.com/DataTalksClub/dataqna
+  x The code is on [GitHub](https://github.com/DataTalksClub/dataqna) if you want to see how it works.
+
+claude: 6.1s, $0.050
+wrote examples/out/qa-tool.fixed.md (total 38.5s)

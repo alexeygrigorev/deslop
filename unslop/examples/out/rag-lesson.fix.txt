@@ -1,0 +1,12 @@
+slop score 0.954 -> 0.944; 3 flagged, Claude proposed 2, applied 1, rejected 1
+
+  2. REJECTED by gate score_up:+0.026 (brochure voice and a transformation promise ('how I turned that mistake into'), with the event details and title crammed into one long sentence; split, says what is shown, title quoted)
+  - On Friday 18 December 2026 at 17:00 CET (11:00 AM ET), I'll show how I turned that mistake into a regression test in a free 60 minute Lightning Lesson on Maven: Can You Trust Your RAG?
+  x On Friday 18 December 2026 at 17:00 CET (11:00 AM ET), I'm running a free 60 minute Lightning Lesson on Maven called "Can You Trust Your RAG?". I'll show the regression test I built from that mistake.
+
+  1. (template rhythm: a terse imperative label built to match the other two bullet labels; plain verb, breaks the matched label pattern, window score -0.011)
+  - Turn the failure into a regression eval.
+  + Write a regression eval for this failure.
+
+claude: 9.0s, $0.027
+wrote examples/out/rag-lesson.fixed.md (total 47.4s)
