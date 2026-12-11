@@ -7,3 +7,6 @@
 {"post": "When should your AI agent ask for help (Maven lesson)", "span": "your own agent should pause", "label": "tell", "level": "phrase", "date": "2026-12-11"}
 {"post": "any", "span": "Maven: Can | module. In | eval, and | filed a", "label": "bad-boundary", "level": "fragment", "date": "2026-12-11"}
 {"post": "Post: Buildcamp Cohort 5 early bird", "span": "I'm running an early bird discount for the next cohort of my AI Engineering Buildcamp.", "label": "not-useful", "level": "sentence", "date": "2026-12-11"}
+{"post": "Post: LL \"When Should Your AI Agent Ask for Help?\" (DPO r1 strict rewrite, 0.99 -> 0.23)", "span": "whole rewrite", "label": "bad-rewrite", "level": "document", "note": "too transactional and boring; dropped the argument paragraph", "date": "2026-12-11"}
+{"post": "Post: LL \"When Should Your AI Agent Ask for Help?\" (rewrite)", "span": "In this lesson, you'll learn:", "label": "tell", "level": "sentence", "note": "lead-in; marked by Alexey on the after side", "date": "2026-12-11"}
+{"post": "Post: LL \"When Should Your AI Agent Ask for Help?\" (rewrite)", "span": "This is a free 60-minutes long lesson. I'll do a live demo.", "label": "tell", "level": "sentence", "note": "filler restating the details; struck through by Alexey", "date": "2026-12-11"}

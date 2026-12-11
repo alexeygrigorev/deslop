@@ -112,3 +112,12 @@ Feedback on v1 (occlusion over 3-8 word windows): boundaries are wrong ("Maven: 
 3. stylint rules as labels: extract character spans for the regex/NLP rules (65 tags, 133 patterns) with their tag; inject violations into low-slop human text to measure which rules move the detector.
 4. Tagger v2: span tagging (BIO) + gain regression + rule-category head, trained on 2 and 3.
 5. Gold set: good / bad / missed marks from Alexey on the review page; precision = share of flagged spans whose fix gives >= 0.03 drop; recall against stylint spans and the gold set.
+
+## Objective, revised (Alexey, 2026-12-11: "it's too transactional and boring now")
+
+The detector score alone rewards flat, transactional template text: the Ask-for-Help rewrite reached 0.23 by dropping its argument and turning into an event listing. A rewrite, a DPO "chosen" sample or an eval win counts only if:
+1. Content coverage: every idea in the original is present (LLM judge, sentence by sentence), not just names, numbers and links.
+2. No new plain-stylint violations (lead-ins like "In this lesson, you'll learn:", label lines, filler).
+3. Quality: a pairwise judge rates it at least as specific and engaging as the original, in Alexey's voice.
+4. Then: lower slop score.
+Prefer local edits of flagged phrases over whole-post rewrites, so the argument and voice stay.
