@@ -94,3 +94,7 @@ Status: done. 154 unpublished DataOps promotion units scored and highlighted (me
 ## Correction (2026-12-11 16:20)
 
 The span fixer's results (pipeline posts 0.607 -> 0.122; long-text and gated numbers that use it) are inflated: splicing corrupted text in 89/154 posts (doubled words, broken grammar), which the detector scores as human. A blind judge preferred Claude + blader/humanizer on 25/25 texts. Distillation (SFT r5) stopped before training, since its data came from the same fixer. A subagent is fixing the fixer (whole-sentence edits, fluency and meaning gates); then rerun the humanizer comparison. Humanizer reuse check (license, patterns, prompt variant) also running.
+
+## Current best combination (2026-12-11 17:40)
+
+Highlighter flags sentences (detector + span search), Claude writes fixes for the flagged ones using catalog/tells.yaml and Alexey's voice rules, deterministic gates check facts/filler/markdown. Blind judge vs Claude + humanizer on 15 pipeline posts: 8 wins, 1 loss, 6 ties (v3 local fixer 2-11-2, v4 0-4-11). Local 9B rewriter is not the fix writer. Files: data_local/compare_v5. Next: Alexey reviews; then the `unslop` CLI (check = highlights, fix = Claude fixes under gates) for the posting agents.

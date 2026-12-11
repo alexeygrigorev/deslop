@@ -54,3 +54,7 @@ Lessons: (1) a much stricter meaning gate (strong judge, both directions, any ch
 ## 2026-12-11: rematch, fixer v4 vs Claude + humanizer (same 15 posts)
 
 Overall: tie 11, humanizer 4, deslop 0. v4 is safe (no broken text, no drift in the pack) but changes little (6 of 15 posts) and some edits are stiffer ("held", "resulted in"). Humanizer won where it fixed a real artifact ("Register here, linking to") or dropped filler. Lesson: the local 9B rewriter is not the right fix engine; its value is in the flags and the gates. Next test: Claude writes the fixes for our highlighter's flagged sentences, under our gates.
+
+## 2026-12-11: rematch, highlighter + Claude fixes (v5) vs Claude + humanizer (same 15 posts)
+
+Overall: deslop v5 8, humanizer 1, tie 6 (meaning: tie 12, humanizer 2, deslop 1). First win. Our highlighter picked the sentences; Claude rewrote only the flagged ones with our tells catalog and rules (24 fixes in 14 posts). Wins came from fixing real artifacts ("ended up as deploying", "Register here, linking to", "a workshop: Memory."), cutting filler sentences and salesy lines. Caveats: the judge is Claude, and so are both fix writers; v5's writer could see humanizer outputs while building the pack; 15 posts only; detector mean barely moved (0.891 -> 0.875, 4 posts up by <= 0.016). Needs Alexey's review before it counts.
