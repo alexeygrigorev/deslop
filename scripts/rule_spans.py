@@ -503,14 +503,14 @@ def paragraph_rules(c: Collector, para: list[tuple[int, Mapped]], allow_question
     # gerund opener: the participial phrase up to its comma
     lstripped = len(s) - len(s.lstrip())
     hits = []
-    mt = P.GERUND_LINE_START_RE.match(s, lstripped)
+    mt = P.GERUND_LINE_START_RE.match(s[lstripped:])  # ^-anchored
     if mt and mt.group(1).lower() not in P.GERUND_NOUN_EXCEPTIONS:
-        hits.append(mt)
-    hits += [mt for mt in P.GERUND_MIDLINE_RE.finditer(s) if mt.group(1).lower() not in P.GERUND_NOUN_EXCEPTIONS]
-    for mt in hits:
-        comma = s.rfind(",", mt.start(1), mt.end())
-        c.addm(joined, mt.start(1), comma + 1 if comma > 0 else mt.end(1), Tag.GERUND_OPENER, "span",
-               start_line, mt.group(1))
+        hits.append((lstripped, mt))
+    hits += [(0, mt) for mt in P.GERUND_MIDLINE_RE.finditer(s) if mt.group(1).lower() not in P.GERUND_NOUN_EXCEPTIONS]
+    for off, mt in hits:
+        comma = s.rfind(",", off + mt.start(1), off + mt.end())
+        c.addm(joined, off + mt.start(1), comma + 1 if comma > 0 else off + mt.end(1), Tag.GERUND_OPENER,
+               "span", start_line, mt.group(1))
 
     for mt in P.PAST_TENSE_FRAGMENT_RE.finditer(s):
         c.addm(joined, mt.start(1), mt.end(), Tag.PAST_TENSE_FRAGMENT, "sentence", start_line, mt.group(1))
@@ -519,9 +519,9 @@ def paragraph_rules(c: Collector, para: list[tuple[int, Mapped]], allow_question
     for a, b in sentence_spans(s):
         if _overlaps(a, a + 1, dq):
             continue
-        mt = P.EVALUATIVE_FRAMING_RE.match(s, a)
-        if mt and mt.end() <= b:
-            c.addm(joined, a, mt.end(), Tag.EVALUATIVE_FRAMING, "span", start_line)
+        mt = P.EVALUATIVE_FRAMING_RE.match(s[a:b])  # pattern is ^-anchored: match the sentence
+        if mt:
+            c.addm(joined, a, a + mt.end(), Tag.EVALUATIVE_FRAMING, "span", start_line)
     return joined, len(sents)
 
 

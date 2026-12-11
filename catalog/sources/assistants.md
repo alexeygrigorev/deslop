@@ -71,7 +71,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
 - id: spaced-hyphen-dash
   name: Spaced hyphen or double hyphen used as a dash
   kind: formatting
-  description: " - " or "--" used as a clause separator in place of an em dash. Banned in BM posts, emails and landing pages; it is the house connector in TWA articles.
+  description: '" - " or "--" used as a clause separator in place of an em dash. Banned in BM posts, emails and landing pages; it is the house connector in TWA articles.'
   bad:
     - "A project like this - with all the integrations, the course management - would take..."
   good:
@@ -192,7 +192,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - TWA:process/style-curation.md
     - TWA:skills/shoot-the-article/references/voice.md
     - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 16)
-  notes: TWA archive: "horizontal rules never appear anywhere in the corpus".
+  notes: 'TWA archive: "horizontal rules never appear anywhere in the corpus".'
 
 - id: markdown-tables
   name: Markdown tables
@@ -292,7 +292,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - BM:tools/slop-detect/slop_detect.py#SOFT_TELLS (bold-bullet)
     - TWA:articles/interviews/prompts/slop-tells.md#structural-tells
     - BM:context/research/human-copy-experiments-2026-11/literature-notes.md ("inline-header vertical lists")
-  notes: Soft tell in slop-detect (listed, does not fail the gate). slop-tells.md: "Formatting doing the work thinking should do".
+  notes: 'Soft tell in slop-detect (listed, does not fail the gate). slop-tells.md: "Formatting doing the work thinking should do".'
 
 - id: emoji-bullets
   name: Emoji bullets and emoji
@@ -682,7 +682,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Brochure phrasing.
   bad:
     - "boasts a, diverse array, commitment to excellence"
-    - "Now for the fun part", "on the table"
+    - '"Now for the fun part", "on the table"'
   good: []
   detect: regex
   pattern: "\\b(diverse array|commitment to excellence)\\b"
@@ -706,7 +706,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - BM:skills/social-content-studio/references/post-slop-checklist.md (rule 5)
     - BM:skills/newsletter-editor/references/alexey-style.md#language-to-avoid
     - BM:skills/social-content-studio/references/alexey-style.md#banned-phrases
-    - TWA:articles/interviews/prompts/openclaw-content-team.md ("Never use: \"In today's world\", \"It's worth noting\", \"At the end of the day\", \"game-changer\", \"leverage\"")
+    - 'TWA:articles/interviews/prompts/openclaw-content-team.md ("Never use: \"In today''s world\", \"It''s worth noting\", \"At the end of the day\", \"game-changer\", \"leverage\"")'
   notes: >-
     CONFLICT: BM newsletter-editor before-after-examples lists "I learned the hard way" among direct phrases to use; post checklist bans "the hard way".
     TWA style-polished bans "at the end of the day" and "on the table" as unnatural idioms.
@@ -717,7 +717,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Casual idioms that many readers misread.
   bad:
     - "kicks in, under the hood, lean on, house rules, earns its keep, moving parts, hits an endpoint, spin up, grab, nudge"
-    - "on the table", "at the end of the day"
+    - '"on the table", "at the end of the day"'
   good: []
   detect: regex
   pattern: "\\b(kicks? in|under the hood|lean on|house rules|earns its keep|moving parts|spin up|nudge)\\b"
@@ -730,9 +730,9 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: word
   description: Insider or invented terms instead of the reader's own words.
   bad:
-    - "agentic software factory", "candidate track"
+    - '"agentic software factory", "candidate track"'
     - "pull request ceremony"
-    - "building with AI" (ambiguous)
+    - '"building with AI" (ambiguous)'
   good:
     - "Use the reader's and employers' words (job postings, survey answers)."
     - "\"Claude Code and Cursor\" beats \"modern AI tools\"."
@@ -742,7 +742,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - BM:skills/marketing/references/deslop.md
     - BM:skills/landing-pages/references/process.md
     - TWA:process/style-polished.md#things-to-avoid
-  notes: TWA archive vocabulary: "coding agent" and "coding assistant", never "AI tool".
+  notes: 'TWA archive vocabulary: "coding agent" and "coding assistant", never "AI tool".'
 
 - id: vague-ai-descriptions
   name: Vague or anthropomorphic descriptions of AI systems
@@ -818,7 +818,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   bad:
     - "we drove to X"
   good:
-    - "we went to X", "we travelled to X"
+    - '"we went to X", "we travelled to X"'
   detect: regex
   pattern: "\\b(drive|drove|driving) to\\b"
   source:
@@ -828,7 +828,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
 - id: gendered-generic-nouns
   name: Gendered generic nouns
   kind: word
-  description: "guy", "man", "he" for a generic person.
+  description: '"guy", "man", "he" for a generic person.'
   bad:
     - "marketing guy"
   good:
@@ -954,7 +954,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
 - id: telegraphic-lines
   name: Telegraphic noun phrases and colon-joined headline fragments
   kind: sentence-pattern
-  description: Lines without subject and verb, "Title, date: link" lines standing in for sentences.
+  description: 'Lines without subject and verb, "Title, date: link" lines standing in for sentences.'
   bad:
     - "Four live DataTalks.Club podcast recordings are coming up, all about putting AI to work on real data."
     - "Madhu Gurramkonda, Tue, Nov 24, 17:00 CET: https://datatalks.club/events/123/example"
@@ -967,7 +967,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - BM:skills/alexey-standing-corrections/references/wording-email-telegram.md#wording
     - BM:skills/social-content-studio/references/alexey-style.md#complete-sentences
     - BM:skills/email-rules/references/drafting-and-style.md#style
-    - BM:skills/telegram-replies/SKILL.md (also no «label: value» dumps or arrow chains)
+    - 'BM:skills/telegram-replies/SKILL.md (also no «label: value» dumps or arrow chains)'
     - BM:skills/human-copy/SKILL.md ("Required phrases must sit inside grammatical sentences, never as a pasted fragment.")
   notes: >-
     t2475u-t2476u. Scope: posts, emails, Telegram, Slack, announcements.
@@ -1054,13 +1054,13 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: A sentence whose only job is to promise or label the next sentence.
   bad:
     - "The skeptics have a case, and it's worth stating plainly."
-    - "it's worth noting", "worth mentioning", "let's be clear", "to put it plainly", "the honest one-line summary is", "the docs state the invariant in plain terms"
-    - "Here's the thing", "So I did what any engineer would do:", "That's the lesson."
+    - '"it''s worth noting", "worth mentioning", "let''s be clear", "to put it plainly", "the honest one-line summary is", "the docs state the invariant in plain terms"'
+    - '"Here''s the thing", "So I did what any engineer would do:", "That''s the lesson."'
     - "The flow is simple. I open the app, tap Connect…"
     - "The result is ssh-auto-forward-android, written in Kotlin."
     - "A recent example: I needed to select banners…"
-    - "The idea:", "The idea was", "The result:", "One benefit of X is Y", "I want to be clear:", "X is a reminder that Y"
-    - "let me tell you," "let me explain"
+    - '"The idea:", "The idea was", "The result:", "One benefit of X is Y", "I want to be clear:", "X is a reminder that Y"'
+    - '"let me tell you," "let me explain"'
   good:
     - "The stars may be inflated. Similar repos got 100k stars within days of launch."
     - "I open the app, tap Connect…"
@@ -1085,9 +1085,9 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Zero-information first lines, greetings, generic definitions, invented hypothetical scenes.
   bad:
     - "In today's rapidly evolving landscape..."
-    - "In an era where...", "As AI engineers, we...", "It's no secret that...", "Let's face it...", "Picture this...", "In the rapidly evolving field of..."
+    - '"In an era where...", "As AI engineers, we...", "It''s no secret that...", "Let''s face it...", "Picture this...", "In the rapidly evolving field of..."'
     - "Your teammate demos a RAG pipeline that..."
-    - "I've been thinking about...", "In today's world...", "Many people ask me...", "As you may know..."
+    - '"I''ve been thinking about...", "In today''s world...", "Many people ask me...", "As you may know..."'
   good:
     - "I haven't properly updated my personal website since 2012."
     - "People keep asking me how to get started with coding agents."
@@ -1097,7 +1097,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   source:
     - TWA:skills/shoot-the-article/references/voice.md#stock-ai-openings
     - TWA:articles/interviews/prompts/slop-tells.md ("Zero information in the first 15 words")
-    - TWA:articles/interviews/prompts/writers-council.md (Shaan Puri: "the piece starts by clearing its throat")
+    - 'TWA:articles/interviews/prompts/writers-council.md (Shaan Puri: "the piece starts by clearing its throat")'
     - TWA:articles/interviews/prompts/openclaw-content-team.md ("never a generic definition")
     - BM:skills/social-content-studio/references/alexey-style.md#avoid-throat-clearing
   notes: >-
@@ -1133,10 +1133,10 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Questions asked to the reader as hooks or pivots.
   bad:
     - "Why are we still shipping LLM apps without evaluation?"
-    - "Which track runs first?", "The result?"
+    - '"Which track runs first?", "The result?"'
     - "Why does your RAG pipeline fail in production?"
     - "Ever wonder why LLM apps are hard to evaluate?"
-    - "And why not just...?", "But what about...?"
+    - '"And why not just...?", "But what about...?"'
     - "What could go wrong?"
   good:
     - "We're still shipping LLM apps without evaluation, and it shows."
@@ -1165,9 +1165,9 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: sentence-pattern
   description: Paragraphs opened by an analysis label and a colon instead of a sentence.
   bad:
-    - "The problem: ...", "The short version: ...", "Model freedom: ...", "Who owns the loop: ...", "What the harness is for: ..."
-    - "What worked:", "What did not work:", "Next:", "Where we are:", "Here is where it stands."
-    - "What we used it for:", "Why replace it:", "What replaced it:"
+    - '"The problem: ...", "The short version: ...", "Model freedom: ...", "Who owns the loop: ...", "What the harness is for: ..."'
+    - '"What worked:", "What did not work:", "Next:", "Where we are:", "Here is where it stands."'
+    - '"What we used it for:", "Why replace it:", "What replaced it:"'
     - "One benefit of a private community: you can share things you would not discuss publicly"
     - "His summary:"
   good:
@@ -1209,7 +1209,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Dressing a plain action as the one dramatic, obviously correct move.
   bad:
     - "I did the only thing that settles an argument like that: I cloned it and read the code."
-    - "there was only one way to settle this", "the only real option was to..."
+    - '"there was only one way to settle this", "the only real option was to..."'
   good:
     - "I cloned the repository and read the code."
   detect: regex
@@ -1255,7 +1255,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - "The model adapter is a plugin. The tool registry is a plugin. The session log, the agent loop itself, the sandbox ... - all plugins, all replaceable"
     - "Fork a session, resume it, render a transcript, replay telemetry - all of it is a projection of the same stream"
   good:
-    - "It revolves around three files:" followed by the list
+    - '"It revolves around three files:" followed by the list'
   detect: manual
   pattern: ""
   source:
@@ -1271,7 +1271,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - "That's what an open harness buys you: postmortems you don't have to wait for DeepSeek to write."
     - "dsh hands you the loop itself as a plugin."
     - "... and it pays off."
-    - "the wager", "the gamble", "dsh is betting that"
+    - '"the wager", "the gamble", "dsh is betting that"'
   good:
     - "The DeepSeek team designed everything as a plugin, so you can replace the loop from configuration."
   detect: regex
@@ -1419,8 +1419,8 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: phrase
   description: Phrases that announce a turn or an evaluation instead of making it.
   bad:
-    - "Now for the fun part", "Let me expand on a few of these"
-    - "The useful part is", "The important part is", "That was the point"
+    - '"Now for the fun part", "Let me expand on a few of these"'
+    - '"The useful part is", "The important part is", "That was the point"'
   good: []
   detect: regex
   pattern: "(?i)\\b(now for the fun part|let me expand|the (useful|important) part is|that was the point)\\b"
@@ -1511,7 +1511,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: register
   description: Expanded forms where people use contractions.
   bad:
-    - "cannot", "they are", "is not", "do not", "I have", "we are"
+    - '"cannot", "they are", "is not", "do not", "I have", "we are"'
   good:
     - "it's, don't, I'll, wasn't, I'm, can't, they're"
   detect: stylint:contractions
@@ -1621,7 +1621,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Numbers that look precise but cannot be checked.
   bad:
     - "It takes ten seconds"
-    - "85,000+ stars" with no date
+    - '"85,000+ stars" with no date'
     - "one in ten job postings"
   good:
     - "Use only checkable numbers, with source and month."
@@ -1638,8 +1638,8 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: content
   description: Witnesses that don't exist.
   bad:
-    - "Experts agree", "studies show"
-    - "experts argue", "industry reports suggest"
+    - '"Experts agree", "studies show"'
+    - '"experts argue", "industry reports suggest"'
   good:
     - "On the source page they write that ..."
   detect: regex
@@ -1685,7 +1685,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   description: Claims stronger than the evidence; promises of jobs; one case upgraded into a universal claim.
   bad:
     - "The survey decides the curriculum."
-    - "layoff-proof" as a guarantee
+    - '"layoff-proof" as a guarantee'
   good:
     - "I use the answers to shape the syllabus."
   detect: llm-prompt
@@ -1828,11 +1828,11 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: phrase
   description: Words that change nothing the reader learns.
   bad:
-    - "on its own", "standalone", "as one of several"
-    - "Among those 408", "Employers required"
-    - "You can find the dates and register for each session here", "want to share what I found", "what that work looks like"
-    - "significant" in "any significant prompt", "comfortably", "far" in "far too slow"
-    - "with him", "exactly", "go check the zip archive"
+    - '"on its own", "standalone", "as one of several"'
+    - '"Among those 408", "Employers required"'
+    - '"You can find the dates and register for each session here", "want to share what I found", "what that work looks like"'
+    - '"significant" in "any significant prompt", "comfortably", "far" in "far too slow"'
+    - '"with him", "exactly", "go check the zip archive"'
   good:
     - "Too slow"
     - "check the zip archive"
@@ -1850,7 +1850,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: phrase
   description: Inline definitions of every term.
   bad:
-    - "(no confirmation prompts for commands or file edits)" after `csp`
+    - '"(no confirmation prompts for commands or file edits)" after `csp`'
   good: []
   detect: manual
   pattern: ""
@@ -1885,7 +1885,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - "Then Valeria, my editor, did the final pass."
   good:
     - "And this Sunday, I'm traveling to Vienna again for a concert (drop me a line if you want to meet for coffee!)."
-    - "I used Zapier a lot", "it was still quite convenient", "with no luck", "it didn't make much sense"
+    - '"I used Zapier a lot", "it was still quite convenient", "with no luck", "it didn''t make much sense"'
   detect: manual
   pattern: ""
   source:
@@ -1976,7 +1976,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
     - "Guardrails that hold up in the wild"
     - "You finish with something real."
   good:
-    - "How Room Detection Works", "Ingestion Pipeline", "Incident Timeline", "When Minsearch Is the Right Tool"
+    - '"How Room Detection Works", "Ingestion Pipeline", "Incident Timeline", "When Minsearch Is the Right Tool"'
     - "The project"
   detect: llm-prompt
   pattern: ""
@@ -2037,7 +2037,7 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   bad:
     - "you're doing it wrong"
   good:
-    - "A wall of text.", "A stale README."
+    - '"A wall of text.", "A stale README."'
   detect: manual
   pattern: ""
   source:
@@ -2048,11 +2048,11 @@ Scope words used in notes: "posts" = LinkedIn/X/Threads/Telegram/Slack copy; "em
   kind: phrase
   description: Formal openers, flattery mirroring the pitch, stacked signoffs.
   bad:
-    - "Hope this email finds you well", "I hope you're doing great"
-    - "Kind regards", "Warm regards", "Looking forward to our partnership"
+    - '"Hope this email finds you well", "I hope you''re doing great"'
+    - '"Kind regards", "Warm regards", "Looking forward to our partnership"'
     - "Long mirror of their inbound (\"Taking learners from notebooks…\")"
   good:
-    - "Hi {{name}},", "Hey {{name}},", "Sure", "Happy to help!"
+    - '"Hi {{name}},", "Hey {{name}},", "Sure", "Happy to help!"'
     - "Best,\\nAlexey"
   detect: regex
   pattern: "(?i)(hope this (email )?finds you|kind regards|warm regards|looking forward to our partnership)"

@@ -75,11 +75,24 @@ def sentences(text: str, para: tuple[int, int]) -> list[tuple[int, int]]:
     return [(a0 + a, a0 + b) for a, b in sentence_spans(text[a0:b0])]
 
 
+COMMON_FIRST = {"The", "This", "That", "It", "We", "They", "There", "A", "An", "In", "On", "At", "For",
+                "When", "If", "But", "And", "So", "As", "After", "Before", "Our", "My", "His", "Her",
+                "Their", "Its", "These", "Those", "Some", "Many", "Most", "All", "You", "He", "She",
+                "Each", "Every", "One", "Once", "While", "Since", "Because", "Now", "Then", "Here",
+                "Even", "Still", "Both", "No", "Not", "With", "By", "From", "To", "Of", "Most"}
+
+
+def declarative(s: str) -> bool:
+    """A plain statement whose first word is a common (lowercase-able) word."""
+    return (s.endswith(".") and s.split(" ", 1)[0] in COMMON_FIRST | {"I"}
+            and '"' not in s and "“" not in s and len(s.split()) >= 5)
+
+
 def lower_first(s: str) -> str:
     if not s:
         return s
     w = s.split(" ", 1)[0]
-    if w in {"I", "I'm", "I've", "I'd", "I'll"} or (len(w) > 1 and w[1:2].isupper()):
+    if w not in COMMON_FIRST:
         return s
     return s[0].lower() + s[1:]
 
@@ -149,13 +162,18 @@ def inj_join(sep, lower=True):
     return f
 
 
-def inj_prefix_sentence(prefixes, cond=lambda s: True, para_start=False, lower=True):
+def inj_prefix_sentence(prefixes, cond=declarative, para_start=False, lower=True):
     def f(text, rng):
         if para_start:
             ps = paragraphs(text)[1:] or paragraphs(text)
             if not ps:
                 return None
+            ps = [(a, b) for a, b in ps if cond(text[a:b][:text[a:b].find(".") + 1] or text[a:b])]
+            if not ps:
+                return None
             a, b = rng.choice(ps)
+            first = sentences(text, (a, b))[0]
+            a, b = first
         else:
             hit = _pick_sentence(text, rng, cond)
             if not hit:
@@ -259,7 +277,7 @@ def inj_bold(text, rng):
 
 def inj_gerund(text, rng):
     return inj_prefix_sentence(["Looking back, ", "Thinking about it now, ", "Reading through it again, "],
-                               cond=lambda s: re.match(r"(I|We|The|This|That|It|You|They) ", s) is not None,
+                               cond=lambda s: declarative(s) and re.match(r"(I|We|The|This|That|It|You|They) ", s) is not None,
                                lower=True)(text, rng)
 
 
@@ -284,7 +302,8 @@ def inj_merge_paragraphs(text, rng):
 
 
 def inj_split_commas(text, rng):
-    hit = _pick_sentence(text, rng, lambda s: s.count(", ") >= 2 and len(s.split()) <= 30)
+    hit = _pick_sentence(text, rng, lambda s: s.count(", ") >= 2 and len(s.split()) <= 30
+                         and '"' not in s and "“" not in s and s.endswith("."))
     if not hit:
         return None
     a, b, _, _ = hit
@@ -317,7 +336,7 @@ INJECT = {
     "banned-opener": ("banned-opener", inj_prefix_sentence(
         ["Additionally, ", "Moreover, ", "Furthermore, ", "Notably, "], para_start=True)),
     "cleft": ("cleft", inj_prefix_sentence(["What matters is that ", "This is where "],
-                                           cond=lambda s: re.match(r"(I|We|You|They|The|It) ", s) is not None)),
+                                           cond=lambda s: declarative(s) and re.match(r"(I|We|You|They|The|It) ", s) is not None)),
     "meta-framing": ("meta-framing", inj_prefix_sentence(
         ["The key insight is that ", "The main advantage is that ", "The problem is that ",
          "The interesting thing is that "])),
