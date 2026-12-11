@@ -28,12 +28,16 @@ STYLES = [
     "actually happens, and close by zooming out to the bigger picture.",
 ]
 TAIL = " Keep all facts, names and numbers. Return only the rewritten text."
+# --faithful: drafts must not summarize the target away, or SFT learns to invent details
+FAITHFUL_TAIL = (" Keep every specific detail of the original: every name, number, example, story, opinion and"
+                 " claim, in the same order. Do not summarize, shorten or drop anything, and do not add new"
+                 " facts. Change only the wording and style. Return only the rewritten text.")
 
 
-def call(url, model, text, instruction, seed):
+def call(url, model, text, instruction, seed, tail=TAIL):
     body = {
         "model": model,
-        "messages": [{"role": "user", "content": instruction + TAIL + "\n\n" + text}],
+        "messages": [{"role": "user", "content": instruction + tail + "\n\n" + text}],
         "temperature": 0.8,
         "max_tokens": 1500,
         "seed": seed,
@@ -62,6 +66,7 @@ def main():
     ap.add_argument("--min-draft-slop", type=float, default=0.5)
     ap.add_argument("--no-score", action="store_true",
                     help="skip CPU scoring; score later with gpu_score.py --field draft")
+    ap.add_argument("--faithful", action="store_true", help="demand that drafts keep every detail")
     ap.add_argument("--style-examples", help="jsonl of real AI drafts to imitate (few-shot), field text")
     args = ap.parse_args()
 
@@ -83,7 +88,8 @@ def main():
     else:
         styles = [rng.choice(STYLES) for _ in rows]
     with ThreadPoolExecutor(args.workers) as ex:
-        drafts = list(ex.map(lambda a: call(args.url, args.model, a[0]["text"], a[1], a[2]),
+        tail = FAITHFUL_TAIL if args.faithful else TAIL
+        drafts = list(ex.map(lambda a: call(args.url, args.model, a[0]["text"], a[1], a[2], tail),
                              [(r, s, i) for i, (r, s) in enumerate(zip(rows, styles))]))
     pairs, dropped = [], 0
     for r, d in zip(rows, drafts):
