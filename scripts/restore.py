@@ -60,6 +60,51 @@ def chat(url, model, prompt, temperature=0.7):
         return json.load(r)["choices"][0]["message"]["content"].strip()
 
 
+def is_prose(par):
+    """Paragraphs worth rewriting: enough words, not a list, heading, link or label line."""
+    lines = [l.strip() for l in par.splitlines() if l.strip()]
+    if not lines or len(par.split()) < 20:
+        return False
+    if all(l.startswith(("-", "*", "#", ">", "|")) or l[:3].rstrip(".)").isdigit() for l in lines):
+        return False
+    return not re.match(r"^[A-Z][\w ]{0,20}:\s", lines[0])  # "Date: ...", "Register here: ..."
+
+
+def paragraph_mode(orig, scorer, args):
+    """Rewrite prose paragraphs one at a time, worst first; accept a rewrite only if it keeps the
+    paragraph's facts, adds none, and lowers the whole post's score."""
+    pars = orig.split("\n\n")
+    base = scorer.score([orig])[0]
+    idx = [i for i, p in enumerate(pars) if is_prose(p)]
+    # worst first: the paragraph whose removal drops the score most
+    drops = scorer.score(["\n\n".join(p for j, p in enumerate(pars) if j != i) for i in idx]) if idx else []
+    steps = []
+    for i, _ in sorted(zip(idx, drops), key=lambda x: x[1]):
+        par = pars[i]
+        masked, urls = mask_urls(par)
+        with ThreadPoolExecutor(args.n) as ex:
+            cands = list(ex.map(lambda _: call(args.url, args.model, masked, 0.8, {"min_p": 0.05}), range(args.n)))
+        fp = facts(par)
+        good = []
+        for c in cands:
+            c = unmask(c, urls).strip()
+            fc = facts(c)
+            if c and all(f in c for f in fp) and not [f for f in fc - fp if f not in par and f not in orig]:
+                good.append(c)
+        if not good:
+            steps.append({"paragraph": i, "kept": True, "reason": "no rewrite kept the facts"})
+            continue
+        docs = ["\n\n".join(c if j == i else p for j, p in enumerate(pars)) for c in good]
+        sc = scorer.score(docs)
+        c, s = min(zip(good, sc), key=lambda x: x[1])
+        if s < base - 0.01:
+            steps.append({"paragraph": i, "before": round(base, 3), "after": round(s, 3), "original": par, "rewrite": c})
+            pars[i], base = c, s
+        else:
+            steps.append({"paragraph": i, "kept": True, "reason": "no rewrite lowered the score"})
+    return "\n\n".join(pars), base, steps
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("inp")
@@ -67,11 +112,21 @@ def main():
     ap.add_argument("--url", required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--n", type=int, default=4)
+    ap.add_argument("--unit", choices=["post", "paragraph"], default="post")
     args = ap.parse_args()
     scorer = GpuScorer()
     out = []
     for r in read_jsonl(args.inp):
         orig = r["text"]
+        if args.unit == "paragraph":
+            final, s, steps = paragraph_mode(orig, scorer, args)
+            o = scorer.score([orig])[0]
+            out.append({"id": r["id"], "title": r.get("title", ""), "orig_score": round(o, 3),
+                        "final_score": round(s, 3), "final_facts": round(fact_keep(orig, final), 2),
+                        "steps": steps, "original": orig, "final": final})
+            print(f"{r.get('title', '')[:50]:50s} {o:.2f} -> {s:.2f} "
+                  f"({sum('rewrite' in x for x in steps)} paragraphs rewritten of {len(steps)})", flush=True)
+            continue
         masked, urls = mask_urls(orig)
         with ThreadPoolExecutor(args.n) as ex:
             rews = list(ex.map(lambda _: call(args.url, args.model, masked, 0.8, {"min_p": 0.05}), range(args.n)))
