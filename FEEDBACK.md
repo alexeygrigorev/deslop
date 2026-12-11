@@ -1,0 +1,36 @@
+# Alexey's feedback
+
+Every judgment Alexey gives on highlighter or rewrite output, with what was wrong and the lesson for the model. Machine-readable copies live in `data_gold/alexey_marks.jsonl` (test set) and new tells go into `catalog/tells.yaml`. Newest last.
+
+## 2026-12-11: highlighter v1 (pipeline review page)
+
+| What he marked | Verdict | Lesson |
+|---|---|---|
+| Highlights like "Maven: Can", "module. In", "eval, and", "filed a" | bad boundaries | Highlight whole units (sentence, clause, phrase), never fragments across words or sentences |
+| "how I turned that mistake", "everything wastes your time. One that guesses can take the wrong action", "your own agent should pause" | good hits | Rhetorical set-ups and contrast pairs are real tells |
+| "His FAQ bot once filed a real question under the wrong course module." / "filed a real question under the wrong course module" | missed, then marked as a tell | Planted-anecdote openers are a sentence-level tell; occlusion windows miss them |
+| "The agent forgets what the user told it yesterday", "gets slow and expensive" | tells, correct boundaries | Problem set-up clause and stock consequence phrase |
+| The whole first sentence of the 64-word early-bird post shaded | not useful | Only highlight what stands out (top words); short factual posts have little to fix |
+
+## 2026-12-11: rewrite-and-restore, DPO r1 strict (before/after page)
+
+| Post | What he said or marked | What was wrong | Lesson |
+|---|---|---|---|
+| When Should Your AI Agent Ask for Help? (0.99 -> 0.23) | "it's too transactional and boring now" | Dropped the argument paragraph; became an event listing; added "In this lesson, you'll learn:" and "This is a free 60-minutes long lesson. I'll do a live demo."; added an empty "The recording will be available here:" | The detector rewards flat template text; low score is not the goal. Keep the argument; gate on content coverage and a quality judge; no lead-ins or filler |
+| same post | "no need to say it's LL on Maven, why do they care about it" | "Lightning Lesson on Maven" framing (also in his original) | Readers care what they get, not the format or platform; pre-clean it from the original (`platform-format-framing`) |
+| same post | "i guess it's not a fault of the model here - but let's clean it from the original ones before desloping" | Tells that come from the source | Pre-clean step before deslopping |
+| Teaser: choosing what to build | "i'm not sure what this even is" | The unit is planning notes for a writer, not a post | Skip DataOps units without post copy |
+| all rewrites | "make sure we don't have markdown in posts" | Rewrites added `##` headings and `*` bullets | Posts are plain text; hard gate |
+| Product Shipping with AI, Cohort 1 (0.94 -> 0.48) | struck "## A compliment is not a problem" | Added markdown heading, and a "not X" framing title | No headings in posts; no not-X framing |
+| Product Shipping with AI, Cohort 1 (0.90 -> 0.53) | struck "## 1. Talk with an AI assistant" | Added a numbered markdown heading | Same |
+| How I shipped a Q&A tool for live events (0.94 -> 0.74) | "makes no sense" on "I used it for building a small replacement of Slido for the live events of DataTalksClub." | The rewrite made a clear first sentence ("I built a small replacement for Slido for our live events at DataTalksClub.") wrong and clumsy: dangling "it", non-native phrasing | A rewrite must not make a sentence worse; the quality judge must compare sentence by sentence; leave good sentences alone (local edits) |
+| RAG Lightning Lesson (0.95 -> 0.92) | "what improved and what broke - this is such slop our model was supposed to remove it" | "Run the full suite to see what improved and what broke elsewhere." kept | Paired "what X and what Y" contrast is a tell; the model must fix it |
+| RAG Lightning Lesson | "I'll show how I turned this mistake - this wasn't removed too" | "I'll show how I turned this mistake into a regression test" kept (and the comma before it was dropped, making a run-on) | "I'll show how I turned X into Y" transformation promise is a tell; also: don't break punctuation |
+
+## What this means for the model
+
+1. The score alone is a bad target: flat, transactional text scores low. Gate on content coverage and a pairwise quality judge first.
+2. Edit locally: the worst sentences, not the whole post. Good sentences must stay as they are.
+3. The model leaves known tells in place ("what improved and what broke", "I'll show how I turned this mistake into"): train on tells it should fix, e.g. DPO pairs where the chosen side fixes a flagged tell and the rejected side keeps it.
+4. Formatting: no markdown in posts; never break punctuation.
+5. Pre-clean source tells (platform framing, lead-ins, filler) and skip units that are notes, not posts.

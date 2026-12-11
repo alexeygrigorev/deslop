@@ -10708,3 +10708,38 @@ tells:
   detect: llm-prompt
   source:
     - Alexey, 2026-12-11, review of the deslop before/after page ("no need to say it's LL on Maven, why do they care about it")
+
+- id: what-improved-what-broke
+  name: Paired "what X and what Y" contrast
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+    - all
+  merged_from:
+    - alexey-review:what-improved-what-broke
+  description: A tidy pair of opposite outcomes ("what improved and what broke", "what worked and what didn't") used as a closing flourish instead of naming the actual result.
+  bad:
+    - "Run the full suite to see what improved and what broke elsewhere."
+  good: []
+  detect: llm-prompt
+  pattern: "\bwhat (improved|worked|changed|helped)\b[^.]{0,20}\band what (broke|didn't|failed|hurt)\b"
+  source:
+    - Alexey, 2026-12-11, before/after page ("this is such slop our model was supposed to remove it")
+
+- id: turned-mistake-into
+  name: Transformation promise "how I turned X into Y"
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+    - posts
+  merged_from:
+    - alexey-review:turned-mistake-into
+  description: Announcing a story arc ("I'll show how I turned that mistake into a regression test") instead of saying what will be shown.
+  bad:
+    - "I'll show how I turned that mistake into a regression test"
+    - "I'll show how I turned this mistake into a regression test"
+  good: []
+  detect: llm-prompt
+  pattern: "\bhow I turned (that|this|the|a|my) \w+ into\b"
+  source:
+    - Alexey, 2026-12-11, highlighter review and before/after page ("this wasn't removed too")

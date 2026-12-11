@@ -14,6 +14,7 @@ Files:
 
 - `PLAN.md`: the plan and the decisions behind it.
 - `STATUS.md`: current status and next step of every workstream, and how to resume. Start here.
+- `FEEDBACK.md`: Alexey's judgments on outputs and the lessons for the model (machine copy: `data_gold/alexey_marks.jsonl`).
 - `LOG.md`: dated log of every step, command and result. Append, never rewrite.
 - `scripts/`: everything that runs (data build, training, eval, CLI).
 - `data/`, `runs/`, `models/`: local only, git-ignored. The real copies live on pgx2 in `~/deslop`.
