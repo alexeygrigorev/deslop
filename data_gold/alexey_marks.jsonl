@@ -1,0 +1,9 @@
+{"post": "Post: AISHL Memory workshop", "span": "The agent forgets what the user told it yesterday", "label": "tell", "level": "clause", "date": "2026-12-11"}
+{"post": "Post: AISHL Memory workshop", "span": "gets slow and expensive", "label": "tell", "level": "phrase", "date": "2026-12-11"}
+{"post": "Post: RAG Lightning Lesson 'Can You Trust Your RAG?'", "span": "filed a real question under the wrong course module", "label": "tell", "level": "clause", "date": "2026-12-11"}
+{"post": "Post: RAG Lightning Lesson 'Can You Trust Your RAG?' (dtc-slack)", "span": "His FAQ bot once filed a real question under the wrong course module.", "label": "missed", "level": "sentence", "date": "2026-12-11"}
+{"post": "Post: RAG Lightning Lesson 'Can You Trust Your RAG?'", "span": "how I turned that mistake", "label": "tell", "level": "phrase", "date": "2026-12-11"}
+{"post": "When should your AI agent ask for help (Maven lesson)", "span": "everything wastes your time. One that guesses can take the wrong action", "label": "tell", "level": "sentence-pair", "date": "2026-12-11"}
+{"post": "When should your AI agent ask for help (Maven lesson)", "span": "your own agent should pause", "label": "tell", "level": "phrase", "date": "2026-12-11"}
+{"post": "any", "span": "Maven: Can | module. In | eval, and | filed a", "label": "bad-boundary", "level": "fragment", "date": "2026-12-11"}
+{"post": "Post: Buildcamp Cohort 5 early bird", "span": "I'm running an early bird discount for the next cohort of my AI Engineering Buildcamp.", "label": "not-useful", "level": "sentence", "date": "2026-12-11"}
