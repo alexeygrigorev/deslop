@@ -29,6 +29,25 @@ REWRITE:
 {rew}"""
 
 
+URL_RE = re.compile(r"https?://[^\s)>\]]+")
+
+
+def mask_urls(text):
+    """Replace URLs with [LINK1].. so the model cannot break or invent them."""
+    urls = []
+
+    def sub(m):
+        urls.append(m.group(0))
+        return f"[LINK{len(urls)}]"
+    return URL_RE.sub(sub, text), urls
+
+
+def unmask(text, urls):
+    for i, u in enumerate(urls, 1):
+        text = text.replace(f"[LINK{i}]", u)
+    return text
+
+
 def facts(text):
     return {m.group(0).rstrip(".,") for m in TOKEN_FACT_RE.finditer(text) if _is_fact(text, m)} - {""}
 
@@ -53,26 +72,35 @@ def main():
     out = []
     for r in read_jsonl(args.inp):
         orig = r["text"]
+        masked, urls = mask_urls(orig)
         with ThreadPoolExecutor(args.n) as ex:
-            rews = list(ex.map(lambda _: call(args.url, args.model, orig, 0.8, {"min_p": 0.05}), range(args.n)))
+            rews = list(ex.map(lambda _: call(args.url, args.model, masked, 0.8, {"min_p": 0.05}), range(args.n)))
+        # links come back verbatim; a rewrite that drops a placeholder loses that link
+        rews = [unmask(x, urls) for x in rews]
         sc = scorer.score(rews)
-        rew, rew_s = min(zip(rews, sc), key=lambda x: x[1])
-        fo, fr = facts(orig), facts(rew)
-        missing = sorted(f for f in fo if f not in rew)
-        invented = sorted(f for f in fr - fo if not any(f in x for x in fo))
-        best, best_s = rew, rew_s
+        fo = facts(orig)
+
+        def diff(t):
+            ft = facts(t)
+            return (sorted(f for f in fo if f not in t),
+                    sorted(f for f in ft - fo if not any(f in x for x in fo) and f not in orig))
+
+        clean = [(t, s) for t, s in zip(rews, sc) if diff(t) == ([], [])]
+        rew, rew_s = min(clean or list(zip(rews, sc)), key=lambda x: x[1])
+        missing, invented = diff(rew)
+        best, best_s = (rew, rew_s) if not (missing or invented) else (orig, scorer.score([orig])[0])
         if missing or invented:
             prompt = REPAIR.format(missing=", ".join(missing) or "none", invented=", ".join(invented) or "none",
                                    orig=orig, rew=rew)
             with ThreadPoolExecutor(args.n) as ex:
                 reps = list(ex.map(lambda _: chat(args.url, args.model, prompt), range(args.n)))
             rs = scorer.score(reps)
-            ok = [(t, s) for t, s in zip(reps, rs) if fact_keep(orig, t) >= 0.9]
+            ok = [(t, s) for t, s in zip(reps, rs) if diff(t) == ([], [])]
             if ok:
                 best, best_s = min(ok, key=lambda x: x[1])
         row = {"id": r["id"], "title": r.get("title", ""), "orig_score": round(scorer.score([orig])[0], 3),
                "rewrite_score": round(rew_s, 3), "rewrite_facts": round(fact_keep(orig, rew), 2),
-               "missing": missing, "invented": invented,
+               "missing": missing, "invented": invented, "clean_rewrites": len(clean),
                "final_score": round(best_s, 3), "final_facts": round(fact_keep(orig, best), 2),
                "original": orig, "rewrite": rew, "final": best}
         out.append(row)
