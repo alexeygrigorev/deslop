@@ -6492,14 +6492,19 @@ tells:
   kind: phrase
   scope:
   - articles
+  - posts
   description: 'Banned phrase family. Hint: use ''start'', ''apply'', or ''take effect'''
   bad:
   - Caching kicks in automatically for the shared prefix.
+  - I kick off a new project by chatting with an AI assistant.
+  - You can kick things off with an idea, a prototype, or a half-baked demo.
   detect: stylint:banned-phrase
-  pattern: \bkick(?:s|ed|ing)?\s+(?:in|off)\b
+  pattern: \bkick(?:s|ed|ing|in')?\s+(?:\w+\s+)?(?:in|off)\b
   source:
   - alexeygrigorev/stylint/stylint/patterns.py#BANNED_PHRASE_PATTERNS
-  notes: 'Added 2026-09-25 (a72c1d0: Add simplify review prompt and plain-English rules).'
+  - deslop data_local/compare_v3 (blind rematch 2026-12-11)
+  notes: 'Added 2026-09-25 (a72c1d0: Add simplify review prompt and plain-English rules). 2026-12-11: span fixer v3
+    added "kick off" and "kickin'' off" to posts and lost the blind rematch on them; scope widened to posts.'
   merged_from:
   - stylint:kick-in-kick-off
   good: []
@@ -12566,3 +12571,71 @@ tells:
     Pattern idea from blader/humanizer (MIT); wording and examples are ours, no text copied.
   related:
   - unrequested-content-in-reply
+- id: casual-filler-added
+  name: Casual filler added in an edit
+  category: voice-register
+  kind: word
+  scope:
+  - posts
+  - articles
+  - emails
+  description: A rewrite makes text sound casual by adding filler words that carry no meaning ("just", "actually", "really",
+    "right here", "pretty", "super", "basically"). Alexey's voice is plain and direct, not chatty; the filler reads as a model
+    imitating informality and lost the 2026-12-11 blind rematch. Drop the word; never add it in a fix.
+  bad:
+  - I just open ChatGPT in dictation mode, explain who I want to help and what they're trying to do.
+  - We try to actually get something useful to work during the session.
+  - The code is right here
+  good:
+  - I open ChatGPT in dictation mode, explain who I want to help and what they're trying to do.
+  - The code is here
+  detect:
+  - regex
+  - llm-prompt
+  pattern: (?i)\b(?:just|actually|really|right here|pretty|super|basically|literally|totally|simply|honestly)\b
+  source:
+  - deslop data_local/compare_v3 (blind rematch fixer v3 vs Claude + humanizer, 2026-12-11)
+  - deslop scripts/fixable.py#FILLER_RE
+  notes: Fixes may not add these (fixable.py --strict rejects them). In original human text "just" and "really" can be fine;
+    flag only when a rewrite adds them or they stack.
+  related:
+  - slang-register-added
+  merged_from:
+  - deslop:fixer-v3-rematch
+- id: slang-register-added
+  name: Slang that is not Alexey's voice
+  category: voice-register
+  kind: register
+  scope:
+  - posts
+  - articles
+  - emails
+  description: Slangy or folksy phrases used to sound human ("jot down", "half-baked", "has got", "gonna", "kickin'", "chatting",
+    "link up", "a big green light", "wrap up"). They shift the register away from Alexey's plain practitioner voice and often
+    change the meaning ("record" is not "jot down", "unfinished" is not "half-baked").
+  bad:
+  - You build, test and share your product, then jot down what happened.
+  - Application code usually has got a review and deploy path.
+  - We're gonna talk about putting AI agents to work inside messy operational data pipelines.
+  - The first program is AI Engineering, kickin' off in April 2027.
+  - If you answer yes to any of these, it's a big green light.
+  - Sign up and link up your own warehouse.
+  good:
+  - You build, test and share your product, then record what happened.
+  - Application code usually has a review and deploy path.
+  - We will talk about putting AI agents to work inside messy operational data pipelines.
+  detect:
+  - regex
+  - llm-prompt
+  pattern: (?i)\bjot(?:s|ted|ting)?\s+(?:\w+\s+)?down\b|\bhalf-baked\b|\b(?:has|have)\s+got\b|\bgonna\b|\bwanna\b|\bgotta\b|\b\w+in'(?=[\s,.!?]|$)|\bchat(?:s|ted|ting)?\b|\blink(?:s|ed|ing)?\s+up\b|\bgreen
+    light\b|\bwrap(?:s|ped|ping)?\s+(?:\w+\s+)?up\b
+  source:
+  - deslop data_local/compare_v3 (blind rematch fixer v3 vs Claude + humanizer, 2026-12-11)
+  - deslop scripts/fixable.py#FILLER_RE
+  notes: The examples are fixer v3 outputs that the blind judge marked down. fixable.py --strict rejects any fix that adds one.
+    "chat" is fine as a noun for a chat product ("the chat window"); flag the verb used for talking.
+  related:
+  - casual-filler-added
+  - kick-in-kick-off
+  merged_from:
+  - deslop:fixer-v3-rematch
