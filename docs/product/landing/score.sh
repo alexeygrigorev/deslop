@@ -1,0 +1,1 @@
+scp -q "$1" pgx2:/tmp/unslop-page.md && ssh -o BatchMode=yes pgx2 'cd ~/deslop/stylint && .venv/bin/stylint --slop --slop-threshold 0.35 /tmp/unslop-page.md | grep -E "slop|score|findings"; .venv/bin/stylint /tmp/unslop-page.md | head -20'

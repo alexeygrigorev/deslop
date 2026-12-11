@@ -24,6 +24,10 @@ The rewrite model is secondary: it proposes fixes and can apply them in bulk, bu
 - An edit that only lowers a score (drops a period, adds a typo, flattens the text) is a bad edit. Quality and facts come first (see [findings.md](findings.md): the detector rewards flat template text).
 - Commercial detectors may be used only as a second opinion in our own evaluation, never as a target in the product.
 
+## Humanizer and other tools (Alexey, 2026-12-11)
+
+We don't copy humanizer (or any tool): we incorporate ideas in our own words with a reference to the source, and compare against the real tool as an external baseline. No verbatim prompt text or examples from it in our code, catalog or product.
+
 ## Who it is for
 
 From the market research ([market.md](market.md)), in order of fit with this stance:
