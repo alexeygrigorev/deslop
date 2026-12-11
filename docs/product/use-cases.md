@@ -2,7 +2,7 @@
 
 "My goal is to have something that solves my problem: 1) social media on autopilot that doesn't look like absolute slop, 2) helping me with content on Substack."
 
-The landing page (alexeygrigorev.com/unslop) is a side test of outside interest; these two use cases decide what gets built.
+The Unslop landing page (standalone, not part of alexeygrigorev.com) is a side test of outside interest; these two use cases decide what gets built.
 
 ## 1. Social media on autopilot, not slop
 

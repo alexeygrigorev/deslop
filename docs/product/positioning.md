@@ -8,7 +8,7 @@ A creator writes with AI help, then deslop shows them which phrases make the tex
 
 ## Decision (Alexey, 2026-12-11)
 
-The space is crowded (150+ humanizers, free agent skills, Grammarly, open models). Plan: use deslop internally first (Alexey's content pipeline, writing assistant, agents), and test outside interest with a landing page at alexeygrigorev.com/unslop under the name Unslop. Build more only if people show interest. Expensive training rounds pause until the highlighter wins a blind test against Claude + humanizer.
+The space is crowded (150+ humanizers, free agent skills, Grammarly, open models). Plan: use deslop internally first (Alexey's content pipeline, writing assistant, agents), and test outside interest with a standalone landing page for Unslop (not part of alexeygrigorev.com, Alexey 2026-12-11; hosting decided after he sees it). Build more only if people show interest. Expensive training rounds pause until the highlighter wins a blind test against Claude + humanizer.
 
 ## Main feature: the highlighter
 
