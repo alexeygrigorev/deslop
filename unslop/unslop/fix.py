@@ -4,7 +4,7 @@ Gates (reused from scripts/fixable.py and scripts/common.py where they exist): n
 doubled word, no truncated sentence, every fact (names, numbers, links) kept, numbers and dates unchanged, no
 added filler or slang, no added markdown, no added dashes, hedges and modals kept, not much longer. A deletion is
 allowed only when the sentence's facts appear elsewhere in the text. Last, the detector is a guardrail: a fix that
-raises its window's score by more than SCORE_TOL is dropped.
+raises the score is dropped (worst first, until the score is not higher than before).
 """
 from __future__ import annotations
 
@@ -201,7 +201,7 @@ def _next_sentence(text: str, end: int) -> dict | None:
     return None
 
 
-def fix(report: dict, model: str | None = None) -> dict:
+def fix(report: dict, model: str | None = None, vet=None) -> dict:
     """Claude rewrites every highlighted sentence; meaning gates; the text's score must not end up higher than the
     input (per window: the fixes that raise it most are dropped until it isn't). No per-fix score requirement."""
     text = report["text"]
@@ -211,7 +211,7 @@ def fix(report: dict, model: str | None = None) -> dict:
                 "score_after": report["score"]}
     system, user = build_prompt(report)
     cl = run_claude(system, user, model)
-    applied, rejected, used = [], [], []
+    applied, rejected, used, vet_cost = [], [], [], [0.0]
     for x in cl["fixes"]:
         f = flags.get(x.get("n"))
         new = x.get("fix")
@@ -236,6 +236,12 @@ def fix(report: dict, model: str | None = None) -> dict:
         else:
             applied.append(item)
             used.append((start, end))
+    if vet and applied:  # claim-level check: a fix may not say anything the source does not support
+        bad, vet_cost[0] = vet(text, applied)
+        for a in list(applied):
+            if a["n"] in bad:
+                applied.remove(a)
+                rejected.append({**a, "gate": "claim: " + bad[a["n"]]})
     # score as a guide: each fix's effect on its window, then per window drop the worst fixes while the window
     # scores higher than it did before
     wins = {w["k"]: w for w in report["windows"]}
@@ -263,7 +269,8 @@ def fix(report: dict, model: str | None = None) -> dict:
         win_after.append(s_after)
     final = apply_edits(text, [(a["start"], a["end"], a["new"]) for a in applied])
     return {"text": final, "applied": sorted(applied, key=lambda a: a["start"]),
-            "rejected": sorted(rejected, key=lambda a: a["start"]), "claude": {k: cl[k] for k in ("cost", "sec", "model")},
+            "rejected": sorted(rejected, key=lambda a: a["start"]),
+            "claude": {"cost": (cl.get("cost") or 0.0) + vet_cost[0], "sec": cl["sec"], "model": cl["model"]},
             "n_proposed": len(cl["fixes"]), "score_before": report["score"], "score_after": max(win_after),
             "window_scores": [[w["score"], s] for w, s in zip(report["windows"], win_after)]}
 
@@ -320,16 +327,29 @@ def _n_real(report):
     return sum(f["source"] in ("detector", "local", "tell") for f in report["flagged"])
 
 
+def doc_score(text: str, local: bool = False) -> float:
+    """The check score of text (max over its windows), without the highlighter."""
+    from . import check as chk
+    wins = chk.split_windows(text, chk.LOCAL_WORDS if local else None)
+    return max(remote.score([w["text"] for w in wins]))
+
+
 def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict | None = None, accept=None,
-         log=print, report: dict | None = None) -> dict:
+         log=print, report: dict | None = None, source: str | None = None, claims: bool = True) -> dict:
     """Highlight, fix only the highlighted sentences, highlight again; until nothing is highlighted, nothing is
     applied, or a round brings no gain (score down by 0.005, or fewer detector/local/tell highlights), max `rounds`.
+    claims: every fix goes through the claim judge against `source` (default: the input text), so a fix can't add a
+    detail, cause or result the source doesn't have.
     accept(before, after) -> reason or None: an extra check of a round (coverage, draft gates); a failed round is
-    undone and the loop stops. A round that raises the score is undone too (in saturated windows, by more than
-    SCORE_TOL)."""
+    undone and the loop stops. Score: a round may not raise the score at all; the fixes that raised their window most
+    are dropped one by one until the score is not higher than before the round (none left: nothing is applied).
+    Then the house-style pass and the grammar pass."""
     from . import check as chk
     check_opts = check_opts or {}
+    local = bool(check_opts.get("local"))
     report = report or chk.analyze(text, **check_opts)
+    source = source if source is not None else text
+    vet = (lambda t, applied: vet_fixes(source, t, applied, model)) if claims else None
     hist = [{"round": 0, "score": report["score"], "flagged": len(report["flagged"]),
              "saturated": report.get("saturated", []), "highlights": highlights(report)}]
     fixes, cost, sec = [], [], []
@@ -338,43 +358,57 @@ def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict 
     for rnd in range(1, rounds + 1):
         if not report["flagged"]:
             break
-        res = fix(report, model)
+        res = fix(report, model, vet=vet)
         if res.get("claude"):
             cost.append(res["claude"].get("cost") or 0.0)
             sec.append(res["claude"]["sec"])
         rej = [{**r, "round": rnd, "applied": False} for r in res["rejected"]]
-        if not res["applied"]:
-            log(f"round {rnd}: nothing applied ({len(res['rejected'])} rejected)")
+        applied = list(res["applied"])
+        new_text = res["text"]
+        # no-increase guard on the whole text: drop the worst fixes until the score is not higher than before
+        s_new = doc_score(new_text, local) if applied else report["score"]
+        while applied and s_new > report["score"]:
+            worst = max(applied, key=lambda a: a.get("score_delta", 0))
+            applied.remove(worst)
+            rej.append({**worst, "round": rnd, "applied": False, "gate": f"score_up:{s_new - report['score']:+.3f}"})
+            new_text = apply_edits(report["text"], [(a["start"], a["end"], a["new"]) for a in applied])
+            s_new = doc_score(new_text, local) if applied else report["score"]
+        if not applied:
+            log(f"round {rnd}: nothing applied ({len(rej)} rejected)")
             fixes += rej
             break
-        why = accept(report["text"], res["text"]) if accept else None
+        why = accept(report["text"], new_text) if accept else None
         if why:
             log(f"round {rnd}: undone, {why}")
-            fixes += [{**a, "round": rnd, "applied": False, "gate": why} for a in res["applied"]] + rej
+            fixes += [{**a, "round": rnd, "applied": False, "gate": why} for a in applied] + rej
             break
-        new = chk.analyze(res["text"], **check_opts)
-        tol = SCORE_TOL if report.get("saturated") else 0.005
-        if new["score"] > report["score"] + tol:
+        new = chk.analyze(new_text, **check_opts)
+        if new["score"] > report["score"]:
             log(f"round {rnd}: undone, score went up {report['score']:.3f} -> {new['score']:.3f}")
-            fixes += [{**a, "round": rnd, "applied": False, "gate": "score_up"} for a in res["applied"]] + rej
+            fixes += [{**a, "round": rnd, "applied": False, "gate": "score_up"} for a in applied] + rej
             break
-        fixes += [{**a, "round": rnd, "applied": True} for a in res["applied"]] + rej
+        fixes += [{**a, "round": rnd, "applied": True} for a in applied] + rej
         gain = new["score"] < report["score"] - 0.005 or _n_real(new) < _n_real(report)
-        hist.append({"round": rnd, "score": new["score"], "flagged": len(new["flagged"]), "applied": len(res["applied"]),
+        hist.append({"round": rnd, "score": new["score"], "flagged": len(new["flagged"]), "applied": len(applied),
                      "saturated": new.get("saturated", []), "highlights": highlights(new)})
-        log(f"round {rnd}: applied {len(res['applied'])}, score {new['score']:.3f}, {len(new['flagged'])} highlighted")
+        log(f"round {rnd}: applied {len(applied)}, score {new['score']:.3f}, {len(new['flagged'])} highlighted")
         report = new
         if not gain:
             break
     hs = house_style_pass(report["text"], model)
     cost.append(hs["cost"])
+    gp = grammar_pass(hs["text"], model)
+    cost.append(gp["cost"])
     if hs["text"] != report["text"]:
         log(f"house style: {sum(1 for f in hs['fixes'] if f.get('applied', True))} fixes, {len(hs['left'])} left")
-        report = chk.analyze(hs["text"], **check_opts)
-        hist.append({"round": "house style", "score": report["score"], "flagged": len(report["flagged"]),
+    if gp["text"] != hs["text"]:
+        log(f"grammar: {sum(1 for f in gp['fixes'] if f['applied'])} fixes")
+    if gp["text"] != report["text"]:
+        report = chk.analyze(gp["text"], **check_opts)
+        hist.append({"round": "house style + grammar", "score": report["score"], "flagged": len(report["flagged"]),
                      "saturated": report.get("saturated", []), "highlights": highlights(report)})
     return {"text": report["text"], "report": report, "rounds": hist, "fixes": fixes, "house_style": hs,
-            "cost": sum(cost), "sec": sum(sec)}
+            "grammar": gp, "cost": sum(cost), "sec": sum(sec)}
 
 
 def loop_report(text_before: str, res: dict) -> str:
@@ -398,6 +432,8 @@ def loop_report(text_before: str, res: dict) -> str:
         if f["rule"] != "contraction":
             L.append(f"  house style {'applied' if f.get('applied') else 'REJECTED ' + str(f.get('gate'))}: "
                      f"{f['old']} -> {f['new']}")
+    for f in (res.get("grammar") or {}).get("fixes", []):
+        L.append(f"  grammar {'applied' if f.get('applied') else 'REJECTED ' + str(f.get('gate'))}: {f['old']} -> {f['new']}")
     if hs.get("left"):
         L.append("house style still to fix by hand: " + ", ".join(f"{h['rule']} '{h['match'].strip()}'" for h in hs["left"]))
     L.append(f"words changed: {words_changed(text_before, res['text']):.0f}% of {len(text_before.split())}")
@@ -428,6 +464,7 @@ EXPANDED = {"i am": "I'm", "do not": "don't", "does not": "doesn't", "did not": 
 # not before end punctuation ("that's what it is."), not "that is," (i.e.), not "is not only"
 EXPANDED_RE = re.compile(r"\b(" + "|".join(sorted((re.escape(k) for k in EXPANDED), key=len, reverse=True))
                          + r")\b(?!\s*[.,;:!?)]|\s*$|\s+only\b)", re.I | re.M)
+PREPOSITIONS = {"of", "in", "on", "for", "with", "about", "to", "from", "at", "by", "into", "than", "like", "without"}
 _PROTECT_RE = re.compile(r"```.*?```|`[^`]*`|https?://\S+", re.S)
 
 
@@ -454,6 +491,10 @@ def house_style_hits(text: str) -> list[dict]:
 def contract(text: str) -> str:
     """Expanded forms -> contractions, outside code and URLs, keeping a leading capital."""
     def rep(m):
+        # "the core of it is" must not become "of it's": after a preposition the pronoun is an object, not a subject
+        prev = re.search(r"(\w+)\W*$", m.string[:m.start()])
+        if prev and prev.group(1).lower() in PREPOSITIONS and m.group(1).lower().split()[0] in ("it", "that", "you", "we", "they"):
+            return m.group(0)
         c = EXPANDED[m.group(1).lower()]
         return c[0].upper() + c[1:] if m.group(1)[0].isupper() else c
 
@@ -501,3 +542,118 @@ def house_style_pass(text: str, model: str | None = None) -> dict:
                 edits.append((s["start"], s["end"], new))
         text = apply_edits(text, edits)
     return {"text": text, "fixes": fixes, "left": house_style_hits(text), "cost": cost}
+
+
+# ---------------------------------------------------------------- claims (no new facts): Claude as a strict judge
+
+CLAIMS = """You check a text against its SOURCE (notes or a voice transcript by Alexey Grigorev, possibly in Russian). Go through the text claim by claim: every statement of fact, event, cause, reason, mechanism, result, number, detail, plan or opinion. A claim is supported when the SOURCE states it or it follows directly from what the SOURCE states; translation, paraphrase, shortening and making a claim less specific are fine. A claim is NOT supported when it adds anything: a detail, an explanation of how or why something works, a consequence, a result, a number, a name, an opinion or intention he didn't express, or when it is more specific or stronger than the SOURCE. Be strict: plausible, true-in-general and "obvious" additions count as unsupported when the SOURCE doesn't say them.
+Answer with JSON only, no code fence: {"unsupported": [{"claim": "<the words from the text>", "why": "<what the SOURCE says instead, or that it says nothing about it>"}]}"""
+
+
+def unsupported_claims(source: str, text: str, model: str | None = None) -> tuple[list[dict], float]:
+    """Claims in text that the source doesn't support. Returns (claims, cost)."""
+    user = f"SOURCE:\n<<<\n{source.strip()}\n>>>\n\nTEXT:\n<<<\n{text.strip()}\n>>>"
+    r = run_claude_json(CLAIMS, user, model)
+    out = [{"claim": str(x.get("claim", "")), "why": str(x.get("why", ""))}
+           for x in r["data"].get("unsupported", []) if isinstance(x, dict)]
+    return out, r.get("cost") or 0.0
+
+
+VET = """You check edits to a text by Alexey Grigorev against the SOURCE it came from (notes or a voice transcript, possibly in Russian, or the original text itself). Each edit replaces an old sentence with a new one. An edit is bad when its new version says anything that neither the old sentence, the rest of the text, nor the SOURCE supports: a new detail, an explanation of how or why something works, a consequence, a result, a number, a name, an opinion or intention, or a claim that is more specific or stronger than before. Rewording, reordering, splitting, merging, cutting filler and making a claim less specific are fine. Be strict: plausible or true-in-general additions are bad when the SOURCE doesn't say them.
+Answer with JSON only, no code fence: {"bad": [{"n": <edit number>, "claim": "<the added claim>"}]}"""
+
+
+def vet_fixes(source: str, text: str, applied: list[dict], model: str | None = None) -> tuple[dict, float]:
+    """({fix n: added claim}, cost) for the fixes whose new text the source doesn't support (one Claude call)."""
+    edits = [a for a in applied if a["new"]]
+    if not edits:
+        return {}, 0.0
+    user = (f"SOURCE:\n<<<\n{source.strip()}\n>>>\n\nText before the edits:\n<<<\n{text.strip()}\n>>>\n\nEdits:\n"
+            + "\n".join(f'{a["n"]}. old: "{a["old"]}"\n   new: "{a["new"]}"' for a in edits))
+    r = run_claude_json(VET, user, model)
+    out = {}
+    for x in r["data"].get("bad", []):
+        try:
+            out[int(x.get("n"))] = str(x.get("claim", "")) or "added claim"
+        except (TypeError, ValueError):
+            continue
+    return out, r.get("cost") or 0.0
+
+
+# ---------------------------------------------------------------- grammar (final pass, minimal edits)
+
+# "an" before a consonant sound, "a" before a vowel sound. Conservative: lowercase or Capitalized words only (not
+# acronyms like LLM or SQL, said letter by letter), and not h/u/eu/one words where spelling and sound differ.
+AN_RE = re.compile(r"\b([Aa])n\s+(?=([b-df-gj-np-tv-z][a-z]*|[B-DF-GJ-NP-TV-Z][a-z]+)\b)")
+A_RE = re.compile(r"\b([Aa])\s+(?=([aio][a-z]*|e(?!u)[a-z]*|[AIO][a-z]+|E(?!u)[a-z]+)\b)")
+A_EXCEPT = {"one", "once", "oneself"}
+
+
+def fix_articles(text: str) -> tuple[str, list[dict]]:
+    """Deterministic a/an fixes ("an Substack" -> "a Substack"), outside code and URLs."""
+    changes = []
+
+    def an(m):
+        changes.append({"old": m.group(0) + m.group(2), "new": m.group(1) + " " + m.group(2)})
+        return m.group(1) + " "
+
+    def a(m):
+        prev = m.string[:m.start()].rstrip(" ")
+        if m.group(2).lower() in A_EXCEPT or (m.group(1) == "A" and prev and prev[-1] not in ".!?\n\"'("):
+            return m.group(0)  # capital A mid-sentence is a label ("option A or B"), not the article
+        changes.append({"old": m.group(0) + m.group(2), "new": m.group(1) + "n " + m.group(2)})
+        return m.group(1) + "n "
+
+    out, pos = [], 0
+    for x, y in _prose_spans(text):
+        out.append(text[pos:x])
+        out.append(A_RE.sub(a, AN_RE.sub(an, text[x:y])))
+        pos = y
+    out.append(text[pos:])
+    return "".join(out), changes
+
+
+GRAMMAR = """You proofread a short post by Alexey Grigorev before it is published. Find only real mistakes, the kind a careful native editor would mark as wrong (not as a matter of taste):
+- grammar errors (a missing or wrong article, a/an, agreement, broken tense, broken word order, a wrong preposition) and typos;
+- phrasing carried over from speech, or translated word for word from Russian, that is not correct English, e.g. "I can be not actively involved" -> "I don't have to be actively involved", "Each next course" -> "Each new course".
+Casual, spoken-style English that is correct stays: "I thought it's fine, I'll pay", "has to be", "this was even before X", short sentences, starting with "So" or "And". Do not swap a correct word for a nicer one, do not change modal verbs or tense when the original is acceptable, do not restyle. Minimal edits only: change the fewest words, keep every fact, name, number and link, add nothing and remove nothing. No dashes as punctuation, no semicolons, no markdown, keep contractions. Most posts need no change at all.
+For each edit say whether the old sentence is an "error" (wrong English) or only "style" (correct but could be better); only errors are applied.
+Answer with JSON only, no code fence: {"edits": [{"old": "<the whole sentence, copied exactly>", "new": "<the corrected sentence>", "kind": "error|style", "why": "<a few words>"}]}"""
+
+
+def grammar_pass(text: str, model: str | None = None) -> dict:
+    """Last step: deterministic a/an, then Claude fixes grammar, typos and spoken or calqued phrasing with minimal
+    edits. Each edit must be one sentence of the text found once, change only a few words, keep the facts, add none."""
+    text, art = fix_articles(text)
+    fixes = [{"rule": "article", **c, "applied": True} for c in art]
+    r = run_claude_json(GRAMMAR, f"Text:\n<<<\n{text.strip()}\n>>>", model)
+    edits = []
+    for x in r["data"].get("edits", []):
+        if not isinstance(x, dict):
+            continue
+        old, new = str(x.get("old") or "").strip(), " ".join(str(x.get("new") or "").split())
+        item = {"rule": "grammar", "old": old, "new": new, "why": str(x.get("why", ""))}
+        if not old or not new or old == new:
+            continue
+        if str(x.get("kind", "error")).lower() != "error":
+            fixes.append({**item, "applied": False, "gate": "style, not an error"})
+            continue
+        i = text.find(old)
+        if i < 0 or text.find(old, i + 1) >= 0:
+            fixes.append({**item, "applied": False, "gate": "not found once"})
+            continue
+        why = gate(old, new, text[:i] + text[i + len(old):])
+        if why == "unchanged":  # punctuation or case only
+            why = None
+        pct = words_changed(old, new)
+        if not why and (abs(len(old.split()) - len(new.split())) > 4 or (pct > 40 and pct * len(old.split()) / 100 > 5)):
+            why = "not minimal"
+        if why or any(a < i + len(old) and i < b for a, b, _ in edits):
+            fixes.append({**item, "applied": False, "gate": why or "overlap"})
+            continue
+        fixes.append({**item, "applied": True})
+        edits.append((i, i + len(old), new))
+    text = apply_edits(text, edits)
+    text, art2 = fix_articles(text)
+    fixes += [{"rule": "article", **c, "applied": True} for c in art2]
+    return {"text": text, "fixes": fixes, "cost": r.get("cost") or 0.0}

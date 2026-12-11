@@ -32,10 +32,12 @@ KINDS = {
     "linkedin": "A LinkedIn post: 80-220 words, short paragraphs separated by blank lines, plain text. "
                 "No hashtags, no emoji, no headline formatting. Links go on their own line.",
     "x": "An X post: at most 280 characters, one or two plain sentences, no hashtags, no emoji.",
-    "telegram": "A Telegram channel post: 40-150 words, short paragraphs, plain text, no emoji.",
+    "telegram": "A Telegram channel post: 60-220 words, short paragraphs, plain text, no emoji.",
     "newsletter": "A newsletter section: 200-500 words in paragraphs, plain text, no headings.",
 }
-MAX_WORDS = {"linkedin": 220, "x": 55, "telegram": 150, "newsletter": 500}
+MAX_WORDS = {"linkedin": 220, "x": 55, "telegram": 220, "newsletter": 500}  # targets; a draft may run 1.2x
+# hard platform limits in characters (Telegram message 4096, LinkedIn post 3000, X post 280; an X thread: per post)
+MAX_CHARS = {"linkedin": 3000, "x": 280, "telegram": 4096, "newsletter": None}
 
 WRITE_RULES = """You write a post for Alexey Grigorev (software engineer, runs DataTalks.Club) from his own material. The goal is a post he would approve without rewriting.
 
@@ -43,6 +45,9 @@ How to use the SOURCE:
 - Everything in the post must come from the SOURCE: every claim, example, name, number and link. Add nothing: no invented results, no opinions he did not state, no calls to action he did not give.
 - Make every point of the PLAN, with its specifics (the concrete steps, tools, numbers, examples). Leave out side remarks rather than compressing everything into abstractions.
 - Stay close to his own words and sentence shapes. Keep his phrasing where it already works and only clean up what a voice transcript breaks (fillers, false starts, repeated words, run-on sentences). A light edit beats a rewrite. If the SOURCE is in Russian, write in English and keep his way of saying things.
+- The post is written prose, not a transcript: correct written English, no phrasing that only works in speech or is translated word for word from Russian ("I can be not actively involved" is "I don't have to be actively involved").
+- A name or term that a transcript clearly garbled (mixed scripts like "Data с подкаст", words that make no sense) is not to be copied: say it generally ("my podcast") or leave it out. Never guess the real name.
+- Stay within the length of the kind. If the material doesn't fit, keep every required point of the PLAN and drop optional points and side remarks first.
 """
 
 # Distilled from the pre-2023 examples (DTC blog, course READMEs, his StackExchange answers). Our own wording.
@@ -61,7 +66,8 @@ VOICE_GUIDE = """How Alexey writes (study the examples, they are prose he wrote 
 """
 
 PLAN = """You plan a short post for Alexey Grigorev from his own material (notes or a voice transcript, possibly in Russian). List the points the post has to make, in the order a reader needs them. Each point is one short line in English and keeps its specifics: the concrete step, tool, name, number or example from the SOURCE. Take only what the SOURCE says, and write names, products and numbers exactly as the SOURCE has them (do not expand or correct a name); leave out side remarks, false starts and things he says he is unsure about unless they matter to the point. Usually 3-7 points.
-Answer with JSON only, no code fence: {"points": ["..."]}"""
+Mark a point optional when the post can do without it: a side detail, or a point that rests on a name or term a voice transcript garbled (mixed scripts like "Data с подкаст", a word that makes no sense in context). Never require a garbled name: write the point in general words ("my podcast") so the post can make it without the name.
+Answer with JSON only, no code fence: {"points": [{"point": "...", "optional": false}]}"""
 
 
 # Drafts differ by one instruction each, all inside his voice, so best-of-k picks among real alternatives instead
@@ -81,7 +87,7 @@ def voice_examples() -> list[dict]:
     return [json.loads(l) for l in open(VOICE, encoding="utf-8") if l.strip()]
 
 
-def build_prompt(source: str, kind: str, brief: str | None, points: list[str] | None = None) -> tuple[str, str]:
+def build_prompt(source: str, kind: str, brief: str | None, points: list[dict] | None = None) -> tuple[str, str]:
     tl = tells.prompt_tells([], "posts", n_general=25)
     ex = "\n\n".join(f"Example {i} ({e['date']}):\n<<<\n{e['text']}\n>>>" for i, e in enumerate(voice_examples(), 1))
     system = (WRITE_RULES + "\n" + VOICE_GUIDE + "\nAI-writing tells to avoid (from our catalog):\n"
@@ -89,11 +95,12 @@ def build_prompt(source: str, kind: str, brief: str | None, points: list[str] | 
               + "\n\nStyle examples, Alexey's own writing (match the register and rhythm, not the topics):\n\n" + ex
               + '\n\nAnswer with JSON only, no code fence: {"post": "<the post>", "key_points": ["<each point from the '
               'SOURCE that the post makes, one short line each>"]}')
-    user = f"Kind: {KINDS[kind]}\n"
+    user = f"Kind: {KINDS[kind]}" + (f" At most {MAX_CHARS[kind]} characters." if MAX_CHARS.get(kind) else "") + "\n"
     if brief:
         user += f"Brief from Alexey: {brief}\n"
     if points:
-        user += "\nPLAN (the points to make):\n" + "\n".join(f"- {p}" for p in points) + "\n"
+        user += ("\nPLAN (the points to make; an optional point may be left out or said generally):\n"
+                 + plan_lines(points) + "\n")
     user += f"\nSOURCE:\n<<<\n{source.strip()}\n>>>"
     return system, user
 
@@ -103,9 +110,23 @@ def _ask(system: str, user: str, model: str | None) -> tuple[dict, dict]:
     return cl["data"], cl
 
 
+CYR_RE = re.compile(r"[а-яё]", re.I)
+PLAIN_NAME_RE = re.compile(r"^(?:[A-Z][a-z]+|[A-Z]{2,3})$")
+
+
+def translated(source: str) -> bool:
+    """Mostly Cyrillic source: the post translates it, so plain names (US, Canada, Saturday) can't match verbatim."""
+    letters = re.findall(r"[^\W\d_]", source)
+    return bool(letters) and sum(bool(CYR_RE.match(c)) for c in letters) > 0.5 * len(letters)
+
+
 def unsupported(post: str, source: str) -> list[str]:
-    """Names, numbers and links in the post that the source does not have."""
-    return sorted(f for f in fx.facts(post) if not same_fact_present(f, source))
+    """Names, numbers and links in the post that the source does not have. For a translated source, plain
+    capitalized words (a translated country, weekday or common name) are left to the claim judge; numbers, links and
+    product-like names (DataTalks.Club, GPT-5) still have to match."""
+    tr = translated(source)
+    return sorted(f for f in fx.facts(post) if not same_fact_present(f, source)
+                  and not (tr and PLAIN_NAME_RE.match(f)))
 
 
 # ---------------------------------------------------------------- draft gates
@@ -125,7 +146,7 @@ def list_allowed(source: str, brief: str | None) -> bool:
     return len(LIST_LINE_RE.findall(source)) >= 6
 
 
-def draft_gates(post: str, source: str, kind: str, allow_lists: bool) -> list[str]:
+def draft_gates(post: str, source: str, kind: str, allow_lists: bool, brief: str | None = None) -> list[str]:
     """Reasons a draft is rejected before scoring (empty = passes)."""
     out = []
     bad = unsupported(post, source)
@@ -144,9 +165,23 @@ def draft_gates(post: str, source: str, kind: str, allow_lists: bool) -> list[st
     fill = sorted({m.group(0).lower() for m in DRAFT_FILLER_RE.finditer(post)})
     if fill:
         out.append("filler: " + ", ".join(fill))
-    words = len(post.split())
-    if words > MAX_WORDS[kind] * 1.2:
+    out += length_gates(post, kind, brief)
+    return out
+
+
+def length_gates(post: str, kind: str, brief: str | None = None) -> list[str]:
+    """The per-kind length budget: the platform's character limit (hard) and the kind's word target (+20%).
+    An X thread (brief says thread) is checked per post (paragraph)."""
+    out = []
+    words, lim = len(post.split()), MAX_CHARS.get(kind)
+    thread = kind == "x" and bool(brief) and bool(re.search(r"\bthread\b", brief, re.I))
+    if words > MAX_WORDS[kind] * 1.2 and not thread:
         out.append(f"too long: {words} words, the kind allows about {MAX_WORDS[kind]}")
+    if lim:
+        parts = post.strip().split("\n\n") if thread else [post.strip()]
+        over = [len(p) for p in parts if len(p) > lim]
+        if over:
+            out.append(f"too long: {max(over)} characters, the {kind} limit is {lim}")
     return out
 
 
@@ -180,7 +215,29 @@ def coverage_many(points: list[str], source: str, drafts: dict[int, str], model:
     return out, cl
 
 
-def _one_draft(system, user, source, kind, allow_lists, model, angle=None) -> dict:
+def plan_lines(points: list[dict]) -> str:
+    return "\n".join(f"- {'(optional) ' if p['optional'] else ''}{p['point']}" for p in points)
+
+
+def required(points: list[dict]) -> list[str]:
+    return [p["point"] for p in points if not p["optional"]]
+
+
+def parse_plan(data: dict) -> list[dict]:
+    out = []
+    for p in data.get("points", []):
+        if isinstance(p, dict):
+            out.append({"point": str(p.get("point", "")).strip(), "optional": bool(p.get("optional"))})
+        else:
+            out.append({"point": str(p).strip(), "optional": False})
+    return [p for p in out if p["point"]]
+
+
+SHORTEN = ("It is over the length budget. Shorten it: keep every required point of the PLAN with its specifics, drop "
+           "the optional points and side remarks first, and merge sentences that say the same thing.")
+
+
+def _one_draft(system, user, source, kind, allow_lists, model, angle=None, brief=None) -> dict:
     """One draft; one redraft told what failed when the first fails the draft gates."""
     cost, sec = [], []
     if angle:
@@ -189,45 +246,97 @@ def _one_draft(system, user, source, kind, allow_lists, model, angle=None) -> di
     cost.append(cl.get("cost") or 0.0)
     sec.append(cl["sec"])
     post = chk.normalize(str(data.get("post", "")))
-    gates = draft_gates(post, source, kind, allow_lists)
+    gates = draft_gates(post, source, kind, allow_lists, brief)
     tries = [{"post": post, "gates": gates}]
     if gates:
+        extra = (" " + SHORTEN) if any(g.startswith("too long") for g in gates) else ""
         data, cl = _ask(system, user + "\n\nYour previous draft:\n<<<\n" + post + "\n>>>\nIt failed these checks: "
-                        + "; ".join(gates) + ". Write it again from the SOURCE and fix them.", model)
+                        + "; ".join(gates) + "." + extra + " Write it again from the SOURCE and fix them.", model)
         cost.append(cl.get("cost") or 0.0)
         sec.append(cl["sec"])
         post = chk.normalize(str(data.get("post", "")))
-        gates = draft_gates(post, source, kind, allow_lists)
+        gates = draft_gates(post, source, kind, allow_lists, brief)
         tries.append({"post": post, "gates": gates})
     return {"post": post, "gates": gates, "tries": tries, "cost": sum(cost), "sec": sum(sec)}
 
 
-def best_draft(source: str, kind: str, brief: str | None, points: list[str], k: int, model: str | None,
+REPAIR = """You edit a post by Alexey Grigorev so that it says nothing its SOURCE doesn't support. You get the post and the claims a fact checker found unsupported. For each claim, change the fewest words: cut the added detail, or say only what the SOURCE says. Keep everything else exactly as it is, including the wording, the voice and every other point. No markdown, no dashes as punctuation, no semicolons.
+Answer with JSON only, no code fence: {"post": "<the edited post>"}"""
+
+
+def repair_claims(post: str, claims: list[dict], source: str, model: str | None) -> tuple[str, float]:
+    user = (f"SOURCE:\n<<<\n{source.strip()}\n>>>\n\nPost:\n<<<\n{post.strip()}\n>>>\n\nUnsupported claims:\n"
+            + "\n".join(f"- {c['claim']} ({c['why']})" for c in claims))
+    data, cl = _ask(REPAIR, user, model)
+    return chk.normalize(str(data.get("post", "")) or post), cl.get("cost") or 0.0
+
+
+def repair_final(post: str, claims: list[dict], source: str, accept, model: str | None) -> tuple[str, list, dict]:
+    """The final post still says something the source doesn't: one minimal repair edit, kept only when the claim
+    judge then finds fewer unsupported claims and the edit passes accept (draft gates, required points). Facts come
+    before the score here, so there is no score guard; the change is a few words."""
+    new, c1 = repair_claims(post, claims, source, model)
+    new = fx.grammar_pass(fx.house_style_pass(new, model)["text"], model)["text"] if new != post else new
+    if new == post:
+        return post, claims, {"cost": c1, "why": "no change"}
+    left, c2 = fx.unsupported_claims(source, new, model)
+    why = None if len(left) < len(claims) else "claims not fewer"
+    why = why or accept(post, new)
+    info = {"cost": c1 + c2, "before": post, "claims_before": claims, "claims_after": left, "why": why,
+            "words_changed": round(fx.words_changed(post, new), 1)}
+    return (post, claims, info) if why else (new, left, info)
+
+
+def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k: int, model: str | None,
                log=print) -> dict:
-    """k drafts in parallel, gated, coverage-checked, scored; returns the winner and all candidates."""
+    """k drafts in parallel, gated, coverage- and claim-checked, scored; returns the winner and all candidates.
+    Coverage counts only the required points; the claim judge (fix.unsupported_claims) checks every claim of each
+    draft against the SOURCE. If the winner still has unsupported claims, one minimal repair edit removes them."""
     allow_lists = list_allowed(source, brief)
     system, user = build_prompt(source, kind, brief, points)
     with ThreadPoolExecutor(max_workers=k) as ex:
-        cands = list(ex.map(lambda i: _one_draft(system, user, source, kind, allow_lists, model, ANGLES[i % len(ANGLES)]),
-                            range(k)))
+        cands = list(ex.map(lambda i: _one_draft(system, user, source, kind, allow_lists, model,
+                                                 ANGLES[i % len(ANGLES)], brief), range(k)))
     for i, c in enumerate(cands, 1):
         c["id"], c["angle"] = i, (i - 1) % len(ANGLES)
     cost = [c["cost"] for c in cands]
-    cov, cl = coverage_many(points, source, {c["id"]: c["post"] for c in cands}, model)
+    with ThreadPoolExecutor(max_workers=k + 1) as ex:
+        fcov = ex.submit(coverage_many, required(points), source, {c["id"]: c["post"] for c in cands}, model)
+        fcl = [ex.submit(fx.unsupported_claims, source, c["post"], model) for c in cands]
+        cov, cl = fcov.result()
+        claims = [f.result() for f in fcl]
     cost.append(cl.get("cost") or 0.0)
-    scores = remote.score([c["post"] for c in cands])
-    for c, s in zip(cands, scores):
+    cost += [x[1] for x in claims]
+    scores = remote.score([c["post"].strip() for c in cands])  # scored as published, no trailing newline (it moves the score by ~0.04)
+    for c, s, (uc, _) in zip(cands, scores, claims):
         c["score"] = s
         cv = cov.get(c["id"], {"lost": ["coverage check gave no answer"], "invented": []})
         c["lost"], c["invented"] = cv["lost"], cv["invented"]
-        c["ok"] = not c["gates"] and not c["lost"] and not c["invented"]
-        log(f"draft {c['id']}: score {s:.3f}, {len(c['post'].split())} words, "
-            + ("passes" if c["ok"] else f"fails: gates {c['gates']} lost {c['lost']} invented {c['invented']}"))
-    # passing drafts by score; if none passes, the one with the fewest problems (facts and coverage weigh most)
+        c["claims"] = uc
+        c["ok"] = not c["gates"] and not c["lost"] and not c["invented"] and not c["claims"]
+        log(f"draft {c['id']}: score {s:.3f}, {len(c['post'].split())} words, {len(c['post'])} chars, "
+            + ("passes" if c["ok"] else f"fails: gates {c['gates']} lost {c['lost']} invented {c['invented']} "
+               f"claims {[x['claim'] for x in c['claims']]}"))
+
     def badness(c):
-        return (0 if c["ok"] else 1, 3 * len(c["lost"]) + 3 * len(c["invented"]) + len(c["gates"]), c["score"])
+        return (0 if c["ok"] else 1,
+                3 * len(c["lost"]) + 3 * len(c["invented"]) + 3 * len(c["claims"]) + len(c["gates"]), c["score"])
     win = min(cands, key=badness)
-    return {"winner": win, "candidates": cands, "allow_lists": allow_lists, "cost": sum(cost)}
+    repaired = None
+    if win["claims"] or win["invented"]:
+        bad = win["claims"] + [{"claim": x, "why": "not in the SOURCE"} for x in win["invented"]]
+        post, rc = repair_claims(win["post"], bad, source, model)
+        cost.append(rc)
+        left, rc2 = fx.unsupported_claims(source, post, model)
+        cost.append(rc2)
+        gates = draft_gates(post, source, kind, allow_lists, brief)
+        log(f"repaired draft {win['id']}: {len(bad)} unsupported claims -> {len(left)}, gates {gates}")
+        if len(left) < len(bad) and not [g for g in gates if g not in win["gates"]]:
+            s = remote.score([post.strip()])[0]
+            repaired = {"from": win["post"], "claims_before": bad, "claims_after": left, "score_before": win["score"]}
+            win = {**win, "post": post, "score": s, "claims": left, "invented": [], "gates": gates,
+                   "ok": not gates and not win["lost"] and not left}
+    return {"winner": win, "candidates": cands, "allow_lists": allow_lists, "cost": sum(cost), "repaired": repaired}
 
 
 PARAGRAPHS = """You rewrite the paragraphs of a post by Alexey Grigorev, in his voice, so that each reads like he wrote it himself. For every paragraph write 3 alternative versions. Each alternative:
@@ -241,14 +350,14 @@ If a paragraph is a single short practical line (a link, where to find something
 Answer with JSON only, no code fence: {"paragraphs": [{"p": <paragraph number>, "alts": ["...", "...", "..."]}]}"""
 
 
-def paragraph_pass(post: str, points: list[str], source: str, kind: str, allow_lists: bool, model: str | None,
+def paragraph_pass(post: str, points: list[dict], source: str, kind: str, allow_lists: bool, model: str | None,
                    min_gain: float = 0.01, log=print) -> dict:
     """Best-of-n per paragraph: Claude writes 3 alternatives for each paragraph; an alternative counts only when it
     keeps the paragraph's facts, adds none that the SOURCE lacks and passes the draft gates. The detector rescores the
     post with each gated alternative in place; the best ones are applied greedily while the post score keeps going
     down by at least min_gain each. Then one coverage check against the plan; if it loses a point, the pass is undone."""
     pars = post.rstrip("\n").split("\n\n")
-    user = ("Plan of the post:\n" + "\n".join(f"- {p}" for p in points) + f"\n\nSOURCE:\n<<<\n{source.strip()}\n>>>\n\n"
+    user = ("Plan of the post:\n" + plan_lines(points) + f"\n\nSOURCE:\n<<<\n{source.strip()}\n>>>\n\n"
             + "Post, by paragraph:\n" + "\n\n".join(f"[{i}] {p}" for i, p in enumerate(pars, 1)))
     data, cl = _ask(PARAGRAPHS, user, model)
     cost, sec = [cl.get("cost") or 0.0], [cl["sec"]]
@@ -274,7 +383,7 @@ def paragraph_pass(post: str, points: list[str], source: str, kind: str, allow_l
             if len(a.split()) > 1.5 * len(old.split()) + 5:
                 why.append("much longer")
             (rejected if why else alts).append({"p": i, "old": old, "new": a, "why": why})
-    base = remote.score([post])[0]
+    base = remote.score([post.strip()])[0]
     if not alts:
         return {"text": post, "applied": [], "rejected": rejected, "tried": 0, "cost": sum(cost), "sec": sum(sec),
                 "score_before": base, "score_after": base}
@@ -282,7 +391,7 @@ def paragraph_pass(post: str, points: list[str], source: str, kind: str, allow_l
     for a in alts:
         ps = list(pars)
         ps[a["p"]] = a["new"]
-        texts.append("\n\n".join(ps) + "\n")
+        texts.append("\n\n".join(ps).strip())
     for a, s in zip(alts, remote.score(texts)):
         a["score"] = s
     best = {}
@@ -293,13 +402,13 @@ def paragraph_pass(post: str, points: list[str], source: str, kind: str, allow_l
     for a in sorted(best.values(), key=lambda x: x["score"]):
         trial = list(cur)
         trial[a["p"]] = a["new"]
-        s = remote.score(["\n\n".join(trial) + "\n"])[0]
+        s = remote.score(["\n\n".join(trial).strip()])[0]
         if s < cur_s - min_gain / 2:
             cur, cur_s = trial, s
             applied.append({**a, "post_score": s})
     text = "\n\n".join(cur) + "\n"
     if applied:
-        lost = coverage_lost(points, post, text, model)
+        lost = coverage_lost(required(points), post, text, model)
         if lost:
             log(f"paragraph pass undone, it lost key points {lost}")
             return {"text": post, "applied": [], "rejected": rejected + [{**a, "why": ["coverage"]} for a in applied],
@@ -318,15 +427,15 @@ def write(source: str, kind: str = "linkedin", brief: str | None = None, model: 
                  + f"\nSOURCE:\n<<<\n{source.strip()}\n>>>")
     pdata, cl = _ask(PLAN, plan_user, model)
     cost, claude_sec = [cl.get("cost") or 0.0], [cl["sec"]]
-    points = [str(p) for p in pdata.get("points", [])]
-    bad = unsupported("\n".join(points), source)
+    points = parse_plan(pdata)
+    bad = unsupported("\n".join(p["point"] for p in points), source)
     if bad:  # the plan must not bring in names the drafts are not allowed to use
         log(f"plan has facts not in the source: {bad}; replanning once")
         pdata, cl = _ask(PLAN, plan_user + "\n\nYour previous plan used names or numbers that are not in the SOURCE: "
                          + ", ".join(bad) + ". Write names and numbers only as the SOURCE has them.", model)
         cost.append(cl.get("cost") or 0.0)
-        points = [str(p) for p in pdata.get("points", [])]
-    log(f"plan: {len(points)} points")
+        points = parse_plan(pdata)
+    log(f"plan: {len(points)} points ({sum(p['optional'] for p in points)} optional)")
     bd = best_draft(source, kind, brief, points, k, model, log=log)
     cost.append(bd["cost"])
     claude_sec.append(max(c["sec"] for c in bd["candidates"]))
@@ -342,25 +451,45 @@ def write(source: str, kind: str = "linkedin", brief: str | None = None, model: 
     allow = bd["allow_lists"]
 
     def accept(before, after):
-        new_gates = [g for g in draft_gates(after, source, kind, allow) if g not in draft_gates(before, source, kind, allow)]
+        new_gates = [g for g in draft_gates(after, source, kind, allow, brief)
+                     if g not in draft_gates(before, source, kind, allow, brief)]
         if new_gates:
             return "draft gates: " + "; ".join(new_gates)
-        lost = coverage_lost(points, before, after, model)
+        lost = coverage_lost(required(points), before, after, model)
         return ("lost key points: " + "; ".join(lost)) if lost else None
 
-    lp = fx.loop(post, model, rounds, check_opts, accept=accept, log=log)
+    lp = fx.loop(post, model, rounds, check_opts, accept=accept, log=log, source=source)
     cost.append(lp["cost"])
     claude_sec.append(lp["sec"])
     post, report, history, fixes = lp["text"], lp["report"], lp["rounds"], lp["fixes"]
-    house = lp.get("house_style", {})
-    cands = [{"id": c["id"], "angle": c["angle"], "score": c["score"], "ok": c["ok"], "gates": c["gates"], "lost": c["lost"],
-              "invented": c["invented"], "post": c["post"], "redrafted": len(c["tries"]) > 1} for c in bd["candidates"]]
+    final_claims, c_cost = fx.unsupported_claims(source, post, model)
+    cost.append(c_cost)
+    final_repair = None
+    if final_claims:
+        log(f"final post: unsupported claims {[c['claim'] for c in final_claims]}")
+        new, left, info = repair_final(post, final_claims, source, accept, model)
+        cost.append(info["cost"])
+        final_repair = info
+        if new != post:
+            log(f"final repair: {len(final_claims)} -> {len(left)} unsupported claims")
+            post, final_claims = new, left
+            report = chk.analyze(post, **check_opts)
+            history.append({"round": "claim repair", "score": report["score"], "flagged": len(report["flagged"]),
+                            "saturated": report.get("saturated", []), "highlights": fx.highlights(report)})
+        else:
+            log(f"final repair rejected: {info.get('why')}")
+    cands = [{"id": c["id"], "angle": c["angle"], "score": c["score"], "ok": c["ok"], "gates": c["gates"],
+              "lost": c["lost"], "invented": c["invented"], "claims": c.get("claims", []), "post": c["post"],
+              "redrafted": len(c["tries"]) > 1} for c in bd["candidates"]]
     return {"source": source, "kind": kind, "brief": brief, "draft": draft, "post": post, "key_points": points,
-            "picked": win["id"], "candidates": cands, "draft_gates_final": draft_gates(post, source, kind, bd["allow_lists"]),
-            "score_draft": win["score"], "score_checked": history[0]["score"], "score": remote.score([post])[0],
+            "picked": win["id"], "candidates": cands, "repaired": bd.get("repaired"),
+            "draft_gates_final": draft_gates(post, source, kind, allow, brief),
+            "score_draft": win["score"], "score_checked": history[0]["score"], "score": fx.doc_score(post),
             "paragraph_pass": pp.get("applied", []), "rounds": history, "fixes": fixes,
             "checked_text": pp.get("text") or draft, "remaining": fx.highlights(report),
-            "house_style": house, "words_changed_draft_final": round(fx.words_changed(draft, post), 1),
+            "house_style": lp.get("house_style", {}), "grammar": lp.get("grammar", {}),
+            "unsupported_claims": final_claims, "final_repair": final_repair, "chars": len(post.strip()),
+            "words_changed_draft_final": round(fx.words_changed(draft, post), 1),
             "words_changed_source_final": round(fx.words_changed(source, post), 1),
             "unsupported_facts": unsupported(post, source), "claude_cost": round(sum(cost), 4),
             "claude_sec": round(sum(claude_sec), 1)}
@@ -375,13 +504,15 @@ def summary(r: dict) -> str:
                                         + (" <- picked" if c["id"] == r["picked"] else "") for c in r["candidates"]))
     if r.get("draft_gates_final"):
         L.append(f"WARNING: final post fails draft gates: {'; '.join(r['draft_gates_final'])}")
+    if r.get("unsupported_claims"):
+        L.append("WARNING: claims the source doesn't support: " + "; ".join(c["claim"] for c in r["unsupported_claims"]))
     if r["unsupported_facts"]:
         L.append(f"WARNING: facts not in the source: {', '.join(r['unsupported_facts'])}")
     if r.get("paragraph_pass"):
         L.append(f"paragraph rewrites applied ({len(r['paragraph_pass'])}):")
         L += [f"  p{a['p'] + 1} - {a['old']}\n     + {a['new']}" for a in r["paragraph_pass"]]
     L.append(fx.loop_report(r["checked_text"], {"rounds": r["rounds"], "fixes": r["fixes"], "text": r["post"],
-                                                "house_style": r.get("house_style")}).rstrip())
+                                                "house_style": r.get("house_style"), "grammar": r.get("grammar")}).rstrip())
     if r["remaining"]:
         L.append(f"remaining highlights ({len(r['remaining'])}):")
         L += [f"  {f['n']}. {f['text']}\n     why: {f['why']}" for f in r["remaining"]]
@@ -389,9 +520,11 @@ def summary(r: dict) -> str:
     return "\n".join(L) + "\n"
 
 
-LEGEND = ("SOURCE = Alexey's raw material (the input: a note or voice transcript); DRAFT = unslop write's first "
-          "version (best of 4 drafts); FINAL = after highlight -> fix rounds and the house-style pass. Highlights = "
-          "what the highlighter still flags.")
+LEGEND = ("Columns: SOURCE = Alexey's raw material (the input: a note or voice transcript); DRAFT = unslop write's "
+          "first version (best of 4 drafts, claim-checked against the source); FINAL = after the highlight -> fix "
+          "rounds (each fix claim-checked, no score increase) and the house-style and grammar passes. Highlights = "
+          "what the highlighter flags in that version (darker = bigger score gain from a rewrite). Score = slop "
+          "score, a guide; the north star is below 0.2.")
 
 
 def review_row(r: dict, rid: str, title: str) -> dict:
@@ -403,8 +536,10 @@ def review_row(r: dict, rid: str, title: str) -> dict:
                          {"name": "final", "text": r["post"], "score": r["score"], "hl": "spans",
                           "words": fx.span_words(r["remaining"])}],
             "meta": {"notes": [LEGEND], "legend": LEGEND, "changed": r["post"] != r["draft"], "kind": r["kind"], "rounds": r["rounds"],
-                     "invented": r["unsupported_facts"], "key_points": r["key_points"],
-                     "picked": r.get("picked"), "drafts": [{k: c[k] for k in ("id", "angle", "score", "ok", "gates", "lost", "invented")}
+                     "invented": r["unsupported_facts"], "unsupported_claims": r.get("unsupported_claims", []),
+                     "key_points": r["key_points"], "chars": r.get("chars"),
+                     "words_changed_draft_final": r.get("words_changed_draft_final"),
+                     "picked": r.get("picked"), "drafts": [{k: c.get(k) for k in ("id", "angle", "score", "ok", "gates", "lost", "invented", "claims")}
                                                            for c in r.get("candidates", [])],
                      "draft_gates_final": r.get("draft_gates_final", []),
                      "fixes": [{"sentence": a["old"], "text": "", "fix": a["new"], "granularity": "paragraph",

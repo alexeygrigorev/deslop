@@ -65,7 +65,8 @@ def main(argv=None):
         if a.cmd == "check":
             print(json.dumps(r, ensure_ascii=False, indent=1) if a.json else chk.report(r, show_text=not a.no_text), end="")
             return 0
-        opts = {"scope": a.scope, "strict": a.strict, "use_stylint": not a.no_stylint, "min_gain": a.min_gain}
+        opts = {"scope": a.scope, "strict": a.strict, "use_stylint": not a.no_stylint, "min_gain": a.min_gain,
+                "local": a.local}
         log = (lambda m: print(m, file=sys.stderr, flush=True))
         if a.rounds <= 1:  # one pass, the old behaviour
             res = fx.fix(r, a.model)
