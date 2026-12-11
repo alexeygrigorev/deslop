@@ -30,6 +30,8 @@ REWRITE:
 {rew}"""
 
 
+# markdown that posts must not gain: headings, bold, * bullets, md links, backticks, quotes
+MARKDOWN_RE = re.compile(r"^\s*#{1,6}\s|\*\*|__|^\s*\*\s|\[[^\]]+\]\(|`|^\s*>", re.M)
 URL_RE = re.compile(r"https?://[^\s)>\]]+")
 
 
@@ -96,20 +98,28 @@ def paragraph_mode(orig, scorer, args):
         for c in cands:
             c = unmask(c, urls).strip()
             fc = facts(c)
-            if c and all(f in c for f in fp) and not [f for f in fc - fp if f not in par and f not in orig]:
+            if c and all(same_fact_present(f, c) for f in fp) and not [
+                    f for f in fc - fp if not same_fact_present(f, orig)] and not MARKDOWN_RE.search(c):
                 good.append(c)
         if not good:
             steps.append({"paragraph": i, "kept": True, "reason": "no rewrite kept the facts"})
             continue
-        docs = ["\n\n".join(c if j == i else p for j, p in enumerate(pars)) for c in good]
-        sc = scorer.score(docs)
+        # judge by the local window (paragraph with its neighbours): in a long text several
+        # chunks score near 1.0, so one paragraph never moves the document's max-chunk score
+        def window(text):
+            return "\n\n".join(text if j == i else pars[j] for j in range(max(0, i - 1), min(len(pars), i + 2)))
+        local_before = scorer.score([window(par)])[0]
+        sc = scorer.score([window(c) for c in good])
         c, s = min(zip(good, sc), key=lambda x: x[1])
-        if s < base - 0.01:
-            steps.append({"paragraph": i, "before": round(base, 3), "after": round(s, 3), "original": par, "rewrite": c})
-            pars[i], base = c, s
+        if s < local_before - 0.03:
+            steps.append({"paragraph": i, "before": round(local_before, 3), "after": round(s, 3),
+                          "original": par, "rewrite": c})
+            pars[i] = c
         else:
-            steps.append({"paragraph": i, "kept": True, "reason": "no rewrite lowered the score"})
-    return "\n\n".join(pars), base, steps
+            steps.append({"paragraph": i, "kept": True, "reason": "no rewrite lowered the local score",
+                          "before": round(local_before, 3)})
+    final = "\n\n".join(pars)
+    return final, scorer.score([final])[0], steps
 
 
 def main():
