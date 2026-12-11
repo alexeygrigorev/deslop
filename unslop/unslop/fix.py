@@ -32,25 +32,30 @@ DATE_WORD_RE = re.compile(r"\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)
 # the facts and the prompt, since "forgets" -> "doesn't remember" is a fine fix
 HEDGE_KEEP = {c for c in set(fixable.HEDGE_CLASS.values()) if c not in ("not", "need")}
 
-RULES = """You edit one text by Alexey Grigorev (software engineer, runs DataTalks.Club, writes for practitioners). Some sentences were flagged as possibly reading like AI writing. Your job is to rewrite the flagged sentences that really read as AI, in Alexey's voice, and leave the rest alone.
+RULES = """You edit one text by Alexey Grigorev (software engineer, runs DataTalks.Club, writes for practitioners). Our highlighter marked the sentences that read like AI writing. Rewrite every highlighted sentence in Alexey's voice, properly, and leave the rest of the text alone.
 
 Alexey's voice:
 - Plain words, first person, contractions (I'm, don't, it's). Say who does what with a concrete verb.
-- Short, direct sentences. No hype, no marketing register, no dramatic setup, no takeaway promises, no tidy contrasts or triads.
+- He explains like a colleague: what, why, how, with because, so, but. Sentence length varies; a longer sentence with a clause sits next to a short one. No fragments, no telegraph style.
+- No hype, no marketing register, no dramatic setup or reveal, no takeaway promises, no tidy contrasts ("not X, but Y"), no triads for rhythm, no lead-ins that announce what follows ("Here's how:"), no question to the reader, no closing moral.
 - No filler or slang: just, actually, really, pretty, super, basically, simply, honestly, kick off, dive in, wrap up, jot down, folks, stuff, gonna.
-- No markdown in a sentence (no bold, italics, headings, links syntax) and no dashes as punctuation (no em dash, en dash, or " - " between clauses). Use a comma, a period or a new sentence.
+- No markdown (no bold, italics, headings, link syntax, emoji bullets) and no dashes as punctuation (no em dash, en dash, or " - " between clauses). Use a comma, a period or a new sentence.
 
-Hard rules:
-- Keep every fact exactly: names, product and course titles, numbers, dates, times, prices, links, technical terms (a "regression eval" stays a "regression eval"), who does each action, and every hedge or strength word (can, might, some, only, all, no guarantee).
-- Do not add facts, opinions, examples or emphasis that the original does not have.
-- Rewrite only flagged sentences. Each fix replaces exactly that sentence and must read well between its neighbours. It may become two short sentences.
-- Sentences marked "detector" measurably read as AI to our detector. For each of them, first name what makes it read as AI: template rhythm, abstract or meta framing, a list of three, a generic promise or takeaway, announcement or brochure voice, a stock phrase, a vague pointer ("this", "those two sources"), a stiff or broken construction. Then rewrite it properly in Alexey's voice: change the structure, not one word. Swapping a single word or adding a contraction is not a fix for these. Leave one unchanged only when it clearly reads like a person wrote it, and say so.
-- You may cut a flagged sentence (fix "") when it is filler (a recap, a promise, a line that only announces what comes next) and every fact in it is stated elsewhere in the text.
-- Rule flags ("AI tell") point at a specific pattern; fix it if it is there. "House style" notes are preferences that human writers break too: fix them only when the fix is a plain improvement.
+What to do with each highlighted sentence:
+- Name what makes it read as AI (template rhythm, abstract or meta framing, a list of three, a generic promise or takeaway, announcement or brochure voice, a stock phrase, a vague pointer, hype, bold label, emoji, a stiff construction). Then rewrite it substantively: change the structure and the wording, not one word. A swapped word or an added contraction is not a fix.
+- You may cut it (fix "") when it is filler (a recap, a promise, a line that only announces what comes next, a hype closer, a question to drive comments) and its facts are stated elsewhere or don't matter.
+- You may merge it with the sentence right after it (set "with_next": true; your fix then replaces both) when two short sentences read better as one.
+- It may become two sentences.
+
+Hard rules (these are checked):
+- Keep every fact: names, product and course titles, numbers, dates, prices, links, technical terms, and who does each action. Keep the claim as strong or as hedged as it was.
+- Add nothing: no new facts, results, opinions, reasons or examples.
+- Each fix must read well between its neighbours.
 
 Answer with JSON only, no prose and no code fence:
-{"fixes": [{"n": <flag number>, "tell": "<what reads as AI, or 'reads fine'>", "fix": "<new sentence, \"\" to cut it, or null to keep it>", "why": "<a few words>"}]}
-Give one entry per "detector" flag; for rule flags list only the sentences you change."""
+{"fixes": [{"n": <flag number>, "tell": "<what reads as AI>", "fix": "<new sentence(s), or \"\" to cut it>", "with_next": false, "why": "<a few words>"}]}
+"House style" notes are not optional: Alexey doesn't want dashes, semicolons or expanded forms (do not, I am) in his writing, so fix every one.
+Give one entry per highlighted sentence, house style notes included."""
 
 
 def build_prompt(report: dict) -> tuple[str, str]:
@@ -63,7 +68,7 @@ def build_prompt(report: dict) -> tuple[str, str]:
     system = RULES + "\n\nAI-writing tells to look for (from our catalog):\n" + "\n".join(tells.brief(t) for t in tl)
     lines = [f"Text ({report['words']} words):", "<<<", report["text"].rstrip(), ">>>", "", "Flagged sentences:"]
     for f in report["flagged"]:
-        label = {"detector": "detector", "tell": "AI tell", "style": "house style"}[f["source"]]
+        label = {"detector": "detector", "local": "detector", "tell": "AI tell", "style": "house style"}[f["source"]]
         lines.append(f'{f["n"]}. [{label}] "{f["text"]}"\n   why flagged: {f["why"]}')
     return system, "\n".join(lines)
 
@@ -137,7 +142,9 @@ def _words(s):
 
 
 def gate(old: str, new: str, text_without: str) -> str | None:
-    """Reason the fix is rejected, or None. text_without: the full text minus the old sentence (for deletions)."""
+    """Reason the fix is rejected, or None. Only meaning-protecting checks (facts, numbers, links, nothing invented,
+    no markdown, no doubled words) plus Alexey's two hard style rules (no dashes as punctuation, no filler or slang).
+    text_without: the full text minus the old sentence (for deletions and for "invented")."""
     if new == "":
         lost = [f for f in facts(old) if not same_fact_present(f, text_without)]
         if URL_RE.search(old):
@@ -145,34 +152,28 @@ def gate(old: str, new: str, text_without: str) -> str | None:
         return f"delete:fact {lost[0]}" if lost else None
     if _words(old) == _words(new):
         return "unchanged"
-    if fixable.cosmetic(old, new):
-        return "cosmetic"
-    r = fixable.gate_doubled(old, new) or fixable.gate_truncated(old, new, {"granularity": "sentence", "text": old})
+    r = fixable.gate_doubled(old, new)
     if r:
         return r
     lost = [f for f in facts(old) if not same_fact_present(f, new)]
     if lost:
         return f"fact:{lost[0]}"
+    added = [f for f in facts(new) if not same_fact_present(f, old) and not same_fact_present(f, text_without)]
+    if added:
+        return f"invented:{added[0]}"
     if sorted(fixable.NUM_RE.findall(old)) != sorted(fixable.NUM_RE.findall(new)):
         return "number"
     if set(URL_RE.findall(old)) != set(URL_RE.findall(new)):
         return "link"
-    if sorted(m.lower() for m in DATE_WORD_RE.findall(old)) != sorted(m.lower() for m in DATE_WORD_RE.findall(new)):
-        return "date_format"
-    for rx in fixable.FILLER_RE:
-        if len(rx.findall(new)) > len(rx.findall(old)):
-            return f"filler:{rx.findall(new)[0].strip()}"
     if fixable.MD_ADDED_RE.search(new) and not fixable.MD_ADDED_RE.search(old):
         return "markdown"
     if len(DASH_RE.findall(new)) > len(DASH_RE.findall(old)):
         return "dash"
-    ho, hn = _hedges(old), _hedges(new)
-    # quantifiers like all/every may be added ("every call gets slower"), never dropped; modals must match
-    diff = sorted(k for k in set(ho) | set(hn) if ho.get(k, 0) != hn.get(k, 0) and not (k == "all" and hn.get(k, 0) > ho.get(k, 0)))
-    if diff:
-        return "hedge:" + ",".join(diff)
-    if len(_words(new)) > 1.6 * len(_words(old)) + 6:
-        return "longer"
+    if len(SEMICOLON_RE.findall(new)) > len(SEMICOLON_RE.findall(old)):
+        return "semicolon"
+    for rx in fixable.FILLER_RE:
+        if len(rx.findall(new)) > len(rx.findall(old)):
+            return f"filler:{rx.findall(new)[0].strip()}"
     return None
 
 
@@ -190,8 +191,19 @@ def apply_edits(text: str, edits: list[tuple[int, int, str]]) -> str:
     return "".join(out)
 
 
+def _next_sentence(text: str, end: int) -> dict | None:
+    """The rough sentence that starts right after position end, in the same paragraph."""
+    from . import check as chk
+    for s in chk.sentences(text):
+        if s["start"] >= end:
+            gap = text[end:s["start"]]
+            return s if "\n\n" not in gap else None
+    return None
+
+
 def fix(report: dict, model: str | None = None) -> dict:
-    """Ask Claude for fixes to report's flagged sentences, gate them, score-check them, return the result."""
+    """Claude rewrites every highlighted sentence; meaning gates; the text's score must not end up higher than the
+    input (per window: the fixes that raise it most are dropped until it isn't). No per-fix score requirement."""
     text = report["text"]
     flags = {f["n"]: f for f in report["flagged"]}
     if not flags:
@@ -199,22 +211,33 @@ def fix(report: dict, model: str | None = None) -> dict:
                 "score_after": report["score"]}
     system, user = build_prompt(report)
     cl = run_claude(system, user, model)
-    applied, rejected = [], []
+    applied, rejected, used = [], [], []
     for x in cl["fixes"]:
         f = flags.get(x.get("n"))
         new = x.get("fix")
         if f is None or new is None:
             continue
         new = " ".join(str(new).split())
-        item = {"n": f["n"], "paragraph": f["paragraph"], "window": f["window"], "start": f["start"], "end": f["end"],
-                "old": f["text"], "new": new, "why": "; ".join(str(v) for v in (x.get("tell"), x.get("why")) if v)}
-        r = gate(f["text"], new, text[:f["start"]] + text[f["end"]:])
+        start, end = f["start"], f["end"]
+        if x.get("with_next"):
+            nx = _next_sentence(text, end)
+            if nx:
+                end = nx["end"]
+        old = text[start:end]
+        item = {"n": f["n"], "paragraph": f["paragraph"], "window": f["window"], "start": start, "end": end,
+                "old": old, "new": new, "merged": end != f["end"],
+                "why": "; ".join(str(v) for v in (x.get("tell"), x.get("why")) if v)}
+        if any(a < end and start < b for a, b in used):
+            rejected.append({**item, "gate": "overlap"})
+            continue
+        r = gate(old, new, text[:start] + text[end:])
         if r:
             rejected.append({**item, "gate": r})
         else:
             applied.append(item)
-
-    # detector guardrail per window: each fix alone must not raise its window's score
+            used.append((start, end))
+    # score as a guide: each fix's effect on its window, then per window drop the worst fixes while the window
+    # scores higher than it did before
     wins = {w["k"]: w for w in report["windows"]}
     if applied:
         jobs = []
@@ -223,10 +246,6 @@ def fix(report: dict, model: str | None = None) -> dict:
             jobs.append(apply_edits(text[w["start"]:w["end"]], [(a["start"] - w["start"], a["end"] - w["start"], a["new"])]))
         for a, s in zip(applied, remote.score(jobs)):
             a["score_delta"] = round(s - wins[a["window"]]["score"], 4)
-        keep = [a for a in applied if a["score_delta"] <= SCORE_TOL]
-        rejected += [{**a, "gate": f"score_up:+{a['score_delta']:.3f}"} for a in applied if a["score_delta"] > SCORE_TOL]
-        applied = keep
-    # window scores after; a window that ends up above its starting score drops its worst fix until it doesn't
     win_after = []
     for w in report["windows"]:
         mine = sorted([a for a in applied if a["window"] == w["k"]], key=lambda a: a.get("score_delta", 0))
@@ -274,3 +293,211 @@ def diff_report(report: dict, res: dict) -> str:
         c = res["claude"]
         L += ["", f"claude: {c['sec']}s" + (f", ${c['cost']:.3f}" if c.get("cost") else "")]
     return "\n".join(L) + "\n"
+
+
+# ---------------------------------------------------------------- the highlight -> fix -> re-highlight loop
+
+def highlights(report: dict) -> list[dict]:
+    """The flags of a check report as highlights: span, source, gain or local score, reason."""
+    return [{"n": f["n"], "start": f["start"], "end": f["end"], "text": f["text"], "source": f["source"],
+             "gain": f["gain"], "local": f.get("local"), "why": f["why"]} for f in report["flagged"]]
+
+
+def _weight(h: dict) -> float:
+    if h["gain"] > 0:
+        return h["gain"]
+    if h.get("local") is not None and h["source"] == "local":
+        return round(h["local"] - 0.5, 4)
+    return {"tell": 0.05, "style": 0.01}.get(h["source"], 0.03)
+
+
+def span_words(hl: list[dict]) -> list[list]:
+    """Review-tool span highlights ([start, end, weight], version hl='spans')."""
+    return [[h["start"], h["end"], max(0.001, _weight(h))] for h in hl]
+
+
+def _n_real(report):
+    return sum(f["source"] in ("detector", "local", "tell") for f in report["flagged"])
+
+
+def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict | None = None, accept=None,
+         log=print, report: dict | None = None) -> dict:
+    """Highlight, fix only the highlighted sentences, highlight again; until nothing is highlighted, nothing is
+    applied, or a round brings no gain (score down by 0.005, or fewer detector/local/tell highlights), max `rounds`.
+    accept(before, after) -> reason or None: an extra check of a round (coverage, draft gates); a failed round is
+    undone and the loop stops. A round that raises the score is undone too (in saturated windows, by more than
+    SCORE_TOL)."""
+    from . import check as chk
+    check_opts = check_opts or {}
+    report = report or chk.analyze(text, **check_opts)
+    hist = [{"round": 0, "score": report["score"], "flagged": len(report["flagged"]),
+             "saturated": report.get("saturated", []), "highlights": highlights(report)}]
+    fixes, cost, sec = [], [], []
+    log(f"round 0: score {report['score']:.3f}, {len(report['flagged'])} highlighted"
+        + (f" (saturated, local highlights)" if report.get("saturated") else ""))
+    for rnd in range(1, rounds + 1):
+        if not report["flagged"]:
+            break
+        res = fix(report, model)
+        if res.get("claude"):
+            cost.append(res["claude"].get("cost") or 0.0)
+            sec.append(res["claude"]["sec"])
+        rej = [{**r, "round": rnd, "applied": False} for r in res["rejected"]]
+        if not res["applied"]:
+            log(f"round {rnd}: nothing applied ({len(res['rejected'])} rejected)")
+            fixes += rej
+            break
+        why = accept(report["text"], res["text"]) if accept else None
+        if why:
+            log(f"round {rnd}: undone, {why}")
+            fixes += [{**a, "round": rnd, "applied": False, "gate": why} for a in res["applied"]] + rej
+            break
+        new = chk.analyze(res["text"], **check_opts)
+        tol = SCORE_TOL if report.get("saturated") else 0.005
+        if new["score"] > report["score"] + tol:
+            log(f"round {rnd}: undone, score went up {report['score']:.3f} -> {new['score']:.3f}")
+            fixes += [{**a, "round": rnd, "applied": False, "gate": "score_up"} for a in res["applied"]] + rej
+            break
+        fixes += [{**a, "round": rnd, "applied": True} for a in res["applied"]] + rej
+        gain = new["score"] < report["score"] - 0.005 or _n_real(new) < _n_real(report)
+        hist.append({"round": rnd, "score": new["score"], "flagged": len(new["flagged"]), "applied": len(res["applied"]),
+                     "saturated": new.get("saturated", []), "highlights": highlights(new)})
+        log(f"round {rnd}: applied {len(res['applied'])}, score {new['score']:.3f}, {len(new['flagged'])} highlighted")
+        report = new
+        if not gain:
+            break
+    hs = house_style_pass(report["text"], model)
+    cost.append(hs["cost"])
+    if hs["text"] != report["text"]:
+        log(f"house style: {sum(1 for f in hs['fixes'] if f.get('applied', True))} fixes, {len(hs['left'])} left")
+        report = chk.analyze(hs["text"], **check_opts)
+        hist.append({"round": "house style", "score": report["score"], "flagged": len(report["flagged"]),
+                     "saturated": report.get("saturated", []), "highlights": highlights(report)})
+    return {"text": report["text"], "report": report, "rounds": hist, "fixes": fixes, "house_style": hs,
+            "cost": sum(cost), "sec": sum(sec)}
+
+
+def loop_report(text_before: str, res: dict) -> str:
+    """Per round: the highlights, then what was applied or rejected."""
+    L = []
+    for h in res["rounds"]:
+        sat = " saturated" if h.get("saturated") else ""
+        L.append(f"== round {h['round']}: score {h['score']:.3f}, {h['flagged']} highlighted{sat} ==")
+        for x in h["highlights"]:
+            tag = (f"+{x['gain']:.3f}" if x["gain"] > 0 else f"L {x['local']:.2f}" if x["source"] == "local"
+                   else x["source"])
+            L.append(f"  [{tag}] {x['text']}")
+        done = [f for f in res["fixes"] if isinstance(h["round"], int) and f["round"] == h["round"] + 1]
+        for f in done:
+            if f["applied"]:
+                L.append(f"  - {f['old']}\n  + {f['new'] or '(deleted)'}")
+            else:
+                L.append(f"  x {f['new'] or '(delete)'}   [{f.get('gate')}]")
+    hs = res.get("house_style") or {}
+    for f in hs.get("fixes", []):
+        if f["rule"] != "contraction":
+            L.append(f"  house style {'applied' if f.get('applied') else 'REJECTED ' + str(f.get('gate'))}: "
+                     f"{f['old']} -> {f['new']}")
+    if hs.get("left"):
+        L.append("house style still to fix by hand: " + ", ".join(f"{h['rule']} '{h['match'].strip()}'" for h in hs["left"]))
+    L.append(f"words changed: {words_changed(text_before, res['text']):.0f}% of {len(text_before.split())}")
+    return "\n".join(L) + "\n"
+
+
+def words_changed(before: str, after: str) -> float:
+    """Percent of the words of `before` that are not kept, in order, in `after` (word-level diff)."""
+    import difflib
+    b, a = before.split(), after.split()
+    sm = difflib.SequenceMatcher(a=b, b=a, autojunk=False)
+    return 100 * (1 - sum(m.size for m in sm.get_matching_blocks()) / max(1, len(b)))
+
+
+# ---------------------------------------------------------------- house style (mandatory, Alexey 2026-12-11)
+# These rules also fire on human prose, so the calibration doesn't call them AI tells, but Alexey doesn't want them
+# in his writing: no em or en dashes, no double hyphens, no " - " between clauses, no semicolons, contractions.
+# Every fix and write output ends with this pass.
+
+SEMICOLON_RE = re.compile(r";(?=\s)")
+EXPANDED = {"i am": "I'm", "do not": "don't", "does not": "doesn't", "did not": "didn't", "is not": "isn't",
+            "are not": "aren't", "was not": "wasn't", "were not": "weren't", "cannot": "can't", "can not": "can't",
+            "will not": "won't", "would not": "wouldn't", "should not": "shouldn't", "could not": "couldn't",
+            "have not": "haven't", "has not": "hasn't", "you are": "you're", "we are": "we're", "they are": "they're",
+            "i will": "I'll", "i would": "I'd", "you will": "you'll", "we will": "we'll", "let us": "let's",
+            "it is": "it's", "that is": "that's", "there is": "there's", "i have been": "I've been",
+            "i have done": "I've done", "i have already": "I've already", "we have been": "we've been"}
+# not before end punctuation ("that's what it is."), not "that is," (i.e.), not "is not only"
+EXPANDED_RE = re.compile(r"\b(" + "|".join(sorted((re.escape(k) for k in EXPANDED), key=len, reverse=True))
+                         + r")\b(?!\s*[.,;:!?)]|\s*$|\s+only\b)", re.I | re.M)
+_PROTECT_RE = re.compile(r"```.*?```|`[^`]*`|https?://\S+", re.S)
+
+
+def _prose_spans(text):
+    """[(a, b)] of text outside code and URLs."""
+    out, pos = [], 0
+    for m in _PROTECT_RE.finditer(text):
+        out.append((pos, m.start()))
+        pos = m.end()
+    out.append((pos, len(text)))
+    return out
+
+
+def house_style_hits(text: str) -> list[dict]:
+    hits = []
+    for a, b in _prose_spans(text):
+        seg = text[a:b]
+        for rx, rule in ((DASH_RE, "dash"), (SEMICOLON_RE, "semicolon"), (EXPANDED_RE, "contraction")):
+            for m in rx.finditer(seg):
+                hits.append({"start": a + m.start(), "end": a + m.end(), "rule": rule, "match": m.group(0)})
+    return sorted(hits, key=lambda h: h["start"])
+
+
+def contract(text: str) -> str:
+    """Expanded forms -> contractions, outside code and URLs, keeping a leading capital."""
+    def rep(m):
+        c = EXPANDED[m.group(1).lower()]
+        return c[0].upper() + c[1:] if m.group(1)[0].isupper() else c
+
+    out, pos = [], 0
+    for a, b in _prose_spans(text):
+        out.append(text[pos:a])
+        out.append(EXPANDED_RE.sub(rep, text[a:b]))
+        pos = b
+    out.append(text[pos:])
+    return "".join(out)
+
+
+HOUSE = """You fix house-style problems in sentences of a text by Alexey Grigorev. Rules: no em dash, en dash, double hyphen or " - " between clauses, and no semicolons. Rewrite each listed sentence so it has none of these: use a comma, a period, a new sentence, "because", "so" or parentheses. Change nothing else: same words where possible, every fact, name, number and link kept, nothing added. No markdown.
+Answer with JSON only, no code fence: {"fixes": [{"n": <number>, "fix": "<the sentence>"}]}"""
+
+
+def house_style_pass(text: str, model: str | None = None) -> dict:
+    """Mandatory last step: contract expanded forms (deterministic), then Claude rewrites the sentences that still
+    have a dash or a semicolon, under the meaning gates. Returns {text, fixes, left, cost}."""
+    from . import check as chk
+    before = text
+    text = contract(text)
+    fixes = [{"rule": "contraction", "old": before, "new": text}] if text != before else []
+    hits = [h for h in house_style_hits(text) if h["rule"] != "contraction"]
+    cost = 0.0
+    if hits:
+        sents = [s for s in chk.sentences(text) if any(s["start"] <= h["start"] < s["end"] for h in hits)]
+        user = "\n".join(f'{i}. "{s["text"]}"' for i, s in enumerate(sents, 1))
+        r = run_claude_json(HOUSE, user, model)
+        cost = r.get("cost") or 0.0
+        edits = []
+        for x in r["data"].get("fixes", []):
+            try:
+                s = sents[int(x.get("n")) - 1]
+            except (TypeError, ValueError, IndexError):
+                continue
+            new = " ".join(str(x.get("fix") or "").split())
+            why = gate(s["text"], new, text[:s["start"]] + text[s["end"]:]) if new else "empty"
+            bad_left = DASH_RE.search(new) or SEMICOLON_RE.search(new)
+            item = {"rule": "dash/semicolon", "old": s["text"], "new": new}
+            if why or bad_left:
+                fixes.append({**item, "applied": False, "gate": why or "still has a dash or semicolon"})
+            else:
+                fixes.append({**item, "applied": True})
+                edits.append((s["start"], s["end"], new))
+        text = apply_edits(text, edits)
+    return {"text": text, "fixes": fixes, "left": house_style_hits(text), "cost": cost}

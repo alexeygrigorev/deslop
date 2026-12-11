@@ -20,7 +20,8 @@ def _read(path: str) -> str:
 
 
 def _analyze(a, text):
-    return chk.analyze(text, scope=a.scope, strict=a.strict, use_stylint=not a.no_stylint, min_gain=a.min_gain)
+    return chk.analyze(text, scope=a.scope, strict=a.strict, use_stylint=not a.no_stylint, min_gain=a.min_gain,
+                       local=getattr(a, "local", False))
 
 
 def main(argv=None):
@@ -36,16 +37,21 @@ def main(argv=None):
                        help="catalog scope for rule tells (default: posts, or articles for long texts)")
         p.add_argument("--strict", action="store_true", help="fixable.py --strict gates for the local rewrites (fewer flags)")
         p.add_argument("--min-gain", type=float, help="detector flag threshold (default 0.03)")
+        p.add_argument("--local", action="store_true", help="score in ~60-word paragraph windows, for drafts whose whole-post score saturates near 1.0")
         p.add_argument("--no-stylint", action="store_true", help="skip stylint; catalog regex tells cover the rules")
         if name == "check":
             p.add_argument("--no-text", action="store_true", help="list only, without the marked text")
         else:
             p.add_argument("--out", help="write the result here (default: FILE.unslop.md, or FILE.<kind>.md for write)")
             p.add_argument("--model", help="Claude model for `claude -p` (default: the CLI's default)")
+        if name == "fix":
+            p.add_argument("--rounds", type=int, default=3, help="max highlight/fix rounds (1 = a single pass)")
         if name == "write":
             p.add_argument("--kind", choices=list(wr.KINDS), default="linkedin")
             p.add_argument("--brief", help="what the post should do, in a sentence")
             p.add_argument("--rounds", type=int, default=3, help="max check/fix rounds")
+            p.add_argument("-k", "--drafts", type=int, default=4, help="drafts to write; the lowest-scoring one that passes the gates wins")
+            p.add_argument("--paragraphs", action="store_true", help="before highlighting, a paragraph best-of-3 pass on the draft (rewrites paragraphs that are not highlighted)")
             p.add_argument("--review-set", help="also append a row to review/sets/NAME.jsonl (source | draft | final)")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -59,16 +65,25 @@ def main(argv=None):
         if a.cmd == "check":
             print(json.dumps(r, ensure_ascii=False, indent=1) if a.json else chk.report(r, show_text=not a.no_text), end="")
             return 0
-        res = fx.fix(r, a.model)
+        opts = {"scope": a.scope, "strict": a.strict, "use_stylint": not a.no_stylint, "min_gain": a.min_gain}
+        log = (lambda m: print(m, file=sys.stderr, flush=True))
+        if a.rounds <= 1:  # one pass, the old behaviour
+            res = fx.fix(r, a.model)
+            text_out = res["text"]
+        else:
+            res = fx.loop(text, a.model, a.rounds, opts, log=log, report=r)
+            text_out = res["text"]
         out = a.out or (("unslop-out.md" if a.file == "-" else str(Path(a.file).with_suffix("")) + ".unslop.md"))
         Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_text(res["text"], encoding="utf-8", newline="\n")
-        res["timing"] = {**r["timing"], "claude_sec": (res.get("claude") or {}).get("sec"), "total_sec": round(time.time() - t0, 1)}
+        Path(out).write_text(text_out, encoding="utf-8", newline="\n")
+        total = round(time.time() - t0, 1)
         if a.json:
-            print(json.dumps({"check": r, "fix": res, "out": out}, ensure_ascii=False, indent=1))
+            if "report" in res:
+                res = {**res, "report": {k: v for k, v in res["report"].items() if k != "text"}}
+            print(json.dumps({"check": r, "fix": res, "out": out, "total_sec": total}, ensure_ascii=False, indent=1))
         else:
-            print(fx.diff_report(r, res), end="")
-            print(f"wrote {out} (total {res['timing']['total_sec']}s)")
+            print(fx.diff_report(r, res) if a.rounds <= 1 else fx.loop_report(text, res), end="")
+            print(f"wrote {out} (total {total}s)")
         return 0
     except (RemoteError, RuntimeError) as ex:
         print(f"unslop: {ex}", file=sys.stderr)
@@ -78,7 +93,7 @@ def main(argv=None):
 def _write(a, source, t0):
     opts = {"scope": a.scope, "strict": a.strict, "use_stylint": not a.no_stylint, "min_gain": a.min_gain}
     log = (lambda m: print(m, file=sys.stderr, flush=True))
-    r = wr.write(source, a.kind, a.brief, a.model, a.rounds, opts, log=log)
+    r = wr.write(source, a.kind, a.brief, a.model, a.rounds, opts, log=log, k=a.drafts, par_pass=a.paragraphs)
     r["total_sec"] = round(time.time() - t0, 1)
     stem = "unslop-write" if a.file == "-" else str(Path(a.file).with_suffix(""))
     out = a.out or f"{stem}.{a.kind}.md"

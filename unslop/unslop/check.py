@@ -19,6 +19,32 @@ SENT_SPLIT_RE = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[\"'(\[]?[A-Z0-9])")
 QUOTED_RE = re.compile(r"'([^']{2,60})'")
 SENT_WORDS_RE = re.compile(r"sentence has (\d+) words")
 
+# Saturated windows: a fully AI-written draft scores ~1.0 everywhere, so no single rewrite moves the window score
+# and the gain-based flags come out empty. There the highlights come from local scores instead: each sentence with
+# its neighbours (one before, one after, same window) is scored on its own. On frontier drafts this ranges 0.25-1.0
+# where the single sentence alone stays near 0.5, so the 3-sentence window is the unit. Plus the rule tells that
+# mark this kind of draft (bold, emoji bullets, lead-ins, prose questions, hype) count as AI tells there.
+SATURATED = 0.9
+LOCAL_FLAG = 0.75
+LOCAL_MAX = 15
+SAT_TELLS = {"bold", "bold-lead-in-bullets", "emoji-bullet", "emoji-heading", "lead-in", "lead-in-multi", "here-is-a",
+             "prose-question", "hype-words", "grandiosity-hype", "pause-command-closer", "heres-the-catch",
+             "this-is-where-it-gets-interesting", "cleft-this-is-where", "announcement-register", "em-dash",
+             "exclamation-marks", "casual-filler-added"}
+
+
+def local_contexts(text: str, sents: list[dict], win: dict) -> list[dict]:
+    """[{start, end, text, ctx_start, ctx_end}] for the sentences of one window: the sentence and its neighbours."""
+    ws = [x for x in sents if win["start"] <= x["start"] < win["end"]]
+    out = []
+    for i, x in enumerate(ws):
+        a = ws[max(0, i - 1)]["start"]
+        b = ws[min(len(ws) - 1, i + 1)]["end"]
+        out.append({"start": x["start"], "end": x["end"], "text": x["text"], "ctx_start": a, "ctx_end": b,
+                    "window": win["k"]})
+    return out
+LOCAL_WORDS = 60  # analyze(local=True): window size in words
+
 
 def normalize(text: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
@@ -26,10 +52,10 @@ def normalize(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
 
-def split_windows(text: str) -> list[dict]:
+def split_windows(text: str, max_words: int | None = None) -> list[dict]:
     """[{k, start, end, text, pars: [(start, end)]}] in text coordinates."""
     out, pos = [], 0
-    for k, pars in enumerate(windows.split_text(text.rstrip("\n"))):
+    for k, pars in enumerate(windows.split_text(text.rstrip("\n"), max_words or windows.MAX_WORDS)):
         spans, p = [], pos
         for par in pars:
             spans.append((p, p + len(par)))
@@ -70,12 +96,15 @@ def paragraph_of(wins, pos):
 
 
 def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_stylint: bool = True,
-            min_gain: float | None = None) -> dict:
-    """The full check report for text (already normalized)."""
+            min_gain: float | None = None, local: bool = False) -> dict:
+    """The full check report for text (already normalized).
+
+    local: windows of about LOCAL_WORDS words (paragraph groups) instead of 350, so gains and fix's score guard use
+    local scores. A fully AI-written draft scores ~1.0 as a whole and no single rewrite shows a gain there."""
     t0 = time.time()
-    wins = split_windows(text)
+    wins = split_windows(text, LOCAL_WORDS if local else None)
     words = len(text.split())
-    scope = scope or ("articles" if len(wins) > 1 else "posts")
+    scope = scope or ("articles" if len(split_windows(text)) > 1 else "posts")
     opts = {"strict": strict}
     if min_gain is not None:
         opts["min_gain"] = min_gain
@@ -96,6 +125,26 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
                               "unit": h["text"], "granularity": h["granularity"], "kind": h.get("kind"),
                               "hint": h.get("fix"), "tells": [], "stylint": [], "source": "detector"}
 
+    # saturated windows: local highlights (see SATURATED)
+    sents = sentences(text)
+    sat = [w for w in wins if w["score"] >= SATURATED]
+    local = [c for w in sat for c in local_contexts(text, sents, w)]
+    if local:
+        for c, sc in zip(local, remote.score([text[c["ctx_start"]:c["ctx_end"]] for c in local])):
+            c["local"] = round(sc, 4)
+        top = sorted([c for c in local if c["local"] >= LOCAL_FLAG], key=lambda c: -c["local"])
+        per_win = {}
+        for c in top:
+            if per_win.get(c["window"], 0) >= LOCAL_MAX:
+                continue
+            if any(f["start"] < c["end"] and c["start"] < f["end"] for f in flags.values()):
+                continue
+            per_win[c["window"]] = per_win.get(c["window"], 0) + 1
+            flags[(c["start"], c["end"])] = {"start": c["start"], "end": c["end"], "text": c["text"], "window": c["window"],
+                                             "gain": 0.0, "unit": None, "granularity": "sentence", "kind": None, "hint": None,
+                                             "tells": [], "stylint": [], "source": "local"}
+    sat_k = {w["k"] for w in sat}
+
     # rule hits
     t1 = time.time()
     sty, sty_err = [], None
@@ -106,7 +155,6 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
             sty_err = str(ex)
     rx = tells.regex_hits(text, scope, skip_stylint=use_stylint and sty_err is None)
     t_rules = time.time() - t1
-    sents = sentences(text)
 
     def owner(a, b):
         """The flagged sentence containing [a, b), else a new rule-only flag for the rough sentence there."""
@@ -145,10 +193,18 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
                 f["stylint"].append({"tag": s["tag"], "message": s["message"], "tell": tells.is_tell(s["tag"])})
 
     for f in flags.values():
-        if f["source"] != "detector":
+        if f["window"] in sat_k:  # calibrated tells of fully AI-written drafts
+            for x in f["tells"]:
+                x["tell"] = x["tell"] or x["id"] in SAT_TELLS
+            for x in f["stylint"]:
+                x["tell"] = x["tell"] or x["tag"] in SAT_TELLS
+            c = next((c for c in local if c["start"] < f["end"] and f["start"] < c["end"]), None)
+            if c:
+                f["local"], f["ctx"] = c["local"], [c["ctx_start"], c["ctx_end"]]
+        if f["source"] not in ("detector", "local"):
             f["source"] = "tell" if any(x["tell"] for x in f["tells"] + f["stylint"]) else "style"
-    rank = {"detector": 0, "tell": 1, "style": 2}
-    out = sorted(flags.values(), key=lambda f: (rank[f["source"]], -f["gain"], f["start"]))
+    rank = {"detector": 0, "local": 0, "tell": 1, "style": 2}
+    out = sorted(flags.values(), key=lambda f: (rank[f["source"]], -f["gain"], -f.get("local", 0), f["start"]))
     for i, f in enumerate(out, 1):
         f["n"] = i
         f["paragraph"] = paragraph_of(wins, f["start"])
@@ -159,6 +215,7 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
         "windows": [{"k": w["k"], "start": w["start"], "end": w["end"], "score": w["score"],
                      "score_local_fix": w["score_local_fix"],
                      "paragraphs": [paragraph_of(wins, a) for a, _ in w["pars"]]} for w in wins],
+        "saturated": sorted(sat_k), "local": local,
         "flagged": out, "stylint": sty, "stylint_error": sty_err, "regex_hits": rx,
         "timing": {"detector_sec": round(t_det, 1), "rules_sec": round(t_rules, 1), "total_sec": round(time.time() - t0, 1)},
         "min_gain": min_gain if min_gain is not None else (0.035 if strict else 0.03),
@@ -167,6 +224,9 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
 
 def why(f: dict) -> str:
     parts = []
+    if f["source"] == "local":
+        parts.append(f"local: this sentence with its neighbours scores {f['local']:.2f} (the window is saturated, "
+                     f"so no single rewrite moves its score)")
     if f["gain"] > 0:
         what = "the whole sentence" if f["granularity"] == "sentence" else f'"{f["unit"]}"'
         parts.append(f"detector: rewriting {what} lowers the score by {f['gain']:.3f}")
@@ -193,10 +253,17 @@ def marked(text: str, flags: list[dict]) -> str:
 
 def report(r: dict, show_text: bool = True) -> str:
     L = []
-    n = {k: sum(f["source"] == k for f in r["flagged"]) for k in ("detector", "tell", "style")}
+    n = {k: sum(f["source"] == k for f in r["flagged"]) for k in ("detector", "local", "tell", "style")}
+    n["detector"] += n["local"]
     L.append(f"slop score {r['score']:.3f} ({r['words']} words, {len(r['windows'])} window(s), scope {r['scope']}); "
              f"a signal, not a verdict: 22-29% of human Simple Wikipedia texts score above 0.2")
     L.append(f"flagged: {n['detector']} by the detector, {n['tell']} by AI-tell rules; {n['style']} house-style notes")
+    if r.get("saturated"):
+        L.append(f"saturated: window(s) {', '.join(str(k + 1) for k in r['saturated'])} score >= {SATURATED}; flags come "
+                 f"from local 3-sentence scores (>= {LOCAL_FLAG}) and calibrated tells")
+        if r["score"] >= 0.97:
+            L.append("the whole text reads as AI-written; if you have the source material, `unslop write SOURCE` "
+                     "will likely get further than fixing sentences")
     if r.get("stylint_error"):
         L.append(f"stylint not run: {r['stylint_error']}")
     if not r["long"]:
@@ -219,5 +286,6 @@ def report(r: dict, show_text: bool = True) -> str:
 
 
 def _item(f: dict) -> str:
-    g = f"+{f['gain']:.3f}" if f["gain"] > 0 else (" tell " if f["source"] == "tell" else " style")
+    g = (f"+{f['gain']:.3f}" if f["gain"] > 0 else f"L {f['local']:.2f}" if f["source"] == "local"
+         else (" tell " if f["source"] == "tell" else " style"))
     return f"  {f['n']:>2}. [{g}] p{f['paragraph']}: {f['text']}\n        why: {f['why']}"

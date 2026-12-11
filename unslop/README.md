@@ -50,8 +50,8 @@ The deploy script copies `scripts/fixable.py`, `common.py`, `gpu_score.py` and `
 
 ```
 unslop check FILE [--json] [--no-text] [--scope posts|articles|emails|pages] [--strict] [--min-gain 0.03] [--no-stylint]
-unslop fix   FILE [--out OUT] [--json] [--model M] (same check options)
-unslop write SOURCE [--kind linkedin|x|telegram|newsletter] [--brief "..."] [--out OUT] [--rounds 3] [--review-set NAME] [--model M]
+unslop fix   FILE [--out OUT] [--json] [--model M] [--rounds 3] (same check options)
+unslop write SOURCE [--kind linkedin|x|telegram|newsletter] [--brief "..."] [--out OUT] [--rounds 3] [-k 4] [--paragraphs] [--review-set NAME] [--model M]
 ```
 
 `FILE` can be `-` for stdin. Line endings are normalized, and 3+ blank lines collapse to one.
@@ -60,38 +60,33 @@ unslop write SOURCE [--kind linkedin|x|telegram|newsletter] [--brief "..."] [--o
 - `fix` runs `check`, asks Claude, gates the answers, then prints a sentence-level diff (`-` old, `+` applied, `x` rejected with its gate). It writes `OUT` (default `FILE.unslop.md`).
 - Long texts (more than 350 words) are windowed per paragraph group. The check prints one section per window (`== paragraphs 8-13 (window score ...) ==`) and the fix diff groups by paragraph.
 
-### Gates (`unslop/fix.py: gate`)
+### Gates (`unslop/fix.py: gate`) and the loop (`fix.loop`)
 
-A fix is rejected when:
+Since 2026-12-11 evening the highlighter decides where, and Claude rewrites every highlighted sentence substantively in Alexey's voice (it may cut a filler sentence, merge it with the next one, or split it). Only meaning gates remain. A fix is rejected when:
 
-- it's unchanged or cosmetic (only punctuation or case changed, or markdown was added);
-- it adds a doubled word, or the sentence is truncated (`fixable.gate_doubled`, `gate_truncated`);
-- a name, number or link of the old sentence is missing (`common.same_fact_present`);
-- the numbers, links or date formats differ;
-- it adds filler or slang (`fixable.FILLER_RE`), markdown, or a dash used as punctuation;
-- a hedge or modal class changes (can, may, must, should, only, some, most, often, ...). The quantifier class "all" may be added but never dropped;
-- it's more than 1.6x longer;
+- it's unchanged, or adds a doubled word;
+- a name, number or link of the old text is missing, or numbers or links differ;
+- it brings in a name, number or link that is nowhere in the text (invented);
+- it adds markdown, a dash used as punctuation, or filler/slang (Alexey's two hard style rules);
 - a deletion would lose a fact that is not stated elsewhere, or would drop a link.
 
-On the 24 Claude fixes from the v5 test, these gates pass 22. The 2 rejected fixes are "You'll leave with" -> "You can use", where the hedge changed and with it the claim, and one fix that dropped a markdown link. The blind judge had also marked both as weaker.
+The earlier hedge, cosmetic and per-fix score gates are gone. The detector is a guide, reported per round. The one score rule: per window, the applied fixes together must not leave the window higher than it was; the fixes that raise it most are dropped until it isn't.
 
-The score guard comes last. A fix that raises its window's score by more than 0.02 on its own is dropped (`score_up`). If the applied fixes together still leave a window above its starting score, the fix with the worst delta is dropped until the window is back at or below it (`score_up_together`). So `fix` never returns a window that scores higher than the input.
+`fix` and `write` run the same loop: highlight, fix the highlighted sentences, highlight again, up to `--rounds` (3). It stops when nothing is highlighted, nothing is applied, or a round brings no gain (score down by less than 0.005 and no fewer detector/tell highlights). A round that raises the score is undone. The output shows the highlights of every round, what was applied or rejected (with the gate), and words changed. `fix --rounds 1` is the old single pass.
+
+Saturated texts (a window scoring >= 0.9, e.g. a fully AI-written draft): no single rewrite moves the window score, so `check` highlights by local score instead: each sentence with its neighbours (one before, one after) is scored alone (this ranges 0.25-1.0 on frontier drafts, while single sentences sit near 0.5). Sentences at >= 0.75 are highlighted (at most 15 per window), and bold, emoji bullets, lead-ins, prose questions, hype and em dashes count as AI tells there. Above 0.97 the check suggests `unslop write` from the source.
 
 ### `unslop write`
 
 ```
-unslop write NOTES.md --kind linkedin [--brief "announce the project idea to the cohort"] [--review-set unslop-write-v1]
+unslop write NOTES.md --kind linkedin [--brief "..."] [-k 4] [--paragraphs] [--review-set unslop-write-v2]
 ```
 
-1. Claude drafts the post from `SOURCE`. `SOURCE` is Alexey's own material: notes, a voice transcript, a draft or a workshop description. The prompt tells Claude to stay close to his words and sentence shapes, clean up only what the transcript breaks, and add nothing. It also has our voice rules, 25 catalog tells and the style examples. Claude answers with JSON: the post and the key points it makes.
-2. Facts check: every name, number and link in the draft must appear in `SOURCE`. If one doesn't, Claude redrafts once and is told which ones. In the tests this caught "Loom" (the transcript says "Luma") and "RAG".
-3. Up to `--rounds` (3) rounds of `check` + `fix`. The loop stops when nothing is flagged, nothing was applied, or the score improves by less than 0.005. A round that raises the score is undone. After each round a coverage check (a Claude call) confirms that every key point of the draft is still there with its specifics. A round that loses or flattens a point is undone, and the loop stops.
-4. Output:
-   - the post (`OUT`, default `SOURCE.<kind>.md`);
-   - a JSON log (`OUT.json`) with the draft, rounds, fixes, remaining flags, unsupported facts and cost;
-   - a summary on stdout.
-
-   `--review-set NAME` also appends a row to `review/sets/NAME.jsonl`. The review tool shows it as source | draft | final side by side, with the fixes.
+1. Plan: Claude lists the points the post must make, with their specifics, using names and numbers only as the SOURCE has them (a plan that brings in a name not in the SOURCE is redone once).
+2. Best of k (default 4): k drafts in parallel. Each draft gets one extra instruction (angles: closest to the source wording; first person "I have, I want"; like his StackExchange answers; like his DTC blog posts), all inside the voice rules. The prompt has a voice guide distilled from the pre-2023 examples (how he opens, varied sentence length, reasoning with because/so, steps in prose, his hedges, no lead-ins, stop when done), our tells and the examples. Draft gates: no names, numbers or links that aren't in the SOURCE; no list unless the brief asks for one or the source has 6+ items; no markdown, no dashes, no "Here's how" lead-ins or colon lead-in lines, no filler, not over 1.2x the kind's length. A failing draft is redrafted once with the reasons. Then one coverage call checks all drafts against the plan (lost or flattened points, invented claims), the detector scores them, and the lowest-scoring draft that passes everything wins (if none passes, the one with the fewest problems).
+3. Optional `--paragraphs`: Claude writes 3 alternatives per paragraph, gated the same way, and the detector picks; it rewrites paragraphs nobody highlighted, so it's off by default. On 2 posts it gave about -0.04.
+4. The highlight/fix loop above, where each round must also keep every plan point (coverage) and pass the draft gates, or it's undone.
+5. Output: the post, `OUT.json` (plan, all drafts with scores and gates, rounds with highlights, fixes, words changed draft->final and source->final, cost) and a summary. The review row carries highlights (`words`, `hl: "spans"`) on the draft and the final.
 
 The style examples (`examples/voice/examples.jsonl`) are prose Alexey wrote himself before AI drafting: before December 2022, sole author, taken from `data/voice/prellm.jsonl`. Headings are stripped, lines are unwrapped, and each example was rescored after trimming.
 
@@ -101,6 +96,8 @@ The style examples (`examples/voice/examples.jsonl`) are prose Alexey wrote hims
 | DTC blog, "Data roles" (MLOps engineer) | 2020-12-14 | 148 | 0.041 |
 | ML Zoomcamp 2021 article rules ("Not allowed") | 2022-08-29 | 119 | 0.030 |
 | ML Zoomcamp 2021 article rules ("Requirements") | 2022-08-29 | 80 | 0.004 |
+| StackExchange stats answer 135296 (signal classification), paragraphs 0-2, 4 | 2015-01-28 | 159 | 0.018 |
+| StackExchange datascience answer 9423 (hashing trick), paragraphs 0, 1, 4 | 2015-12-17 | 58 | 0.051 |
 
 Voice transcripts are never used as style examples, because they're speech and not written prose. They're fine as `SOURCE`. The personal site repo has no pre-2023 posts (only a CV and an index page), so the examples come from the DTC blog and the course repos.
 
