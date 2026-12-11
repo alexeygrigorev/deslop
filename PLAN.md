@@ -100,3 +100,15 @@ Goal: a model that highlights the AI-sounding spans in one pass, built without m
 ## Eval rule (Alexey, 2026-12-10)
 
 Numbers are not enough. For every eval, read at least 10 outputs side by side with their inputs (mix of twa, podwiki and frontier; best and worst scores) before reporting: grammatical, complete, facts kept, nothing invented, no truncation, no odd unicode or detector gaming, sounds like Alexey. Quote one good and one bad example in LOG.md.
+
+## Highlighter v2: fixable spans (Alexey, 2026-12-11)
+
+Goal: a model that highlights AI-giveaway phrases which, when fixed, give an immediate drop in the slop score; especially patterns stylint cannot encode, and eventually a replacement for the line-based rules. Iterate on its output to reach good human text.
+
+Feedback on v1 (occlusion over 3-8 word windows): boundaries are wrong ("Maven: Can", "module. In", "eval, and", "filed a"); some hits are right ("how I turned that mistake", "everything wastes your time. One that guesses...", "your own agent should pause"); sentence-level tells are missed ("His FAQ bot once filed a real question under the wrong course module.").
+
+1. Candidate units, not windows: sentences, clauses, and noun/verb phrases (spaCy), never crossing a sentence boundary, trimmed of leading/trailing function words and punctuation.
+2. Label by replacement, not deletion: for each unit, sample plain rewrites (and deletion), rescore the whole document, gain = score drop of the best rewrite that keeps the facts. Highlight only units with gain >= 0.03; each highlight carries its verified fix.
+3. stylint rules as labels: extract character spans for the regex/NLP rules (65 tags, 133 patterns) with their tag; inject violations into low-slop human text to measure which rules move the detector.
+4. Tagger v2: span tagging (BIO) + gain regression + rule-category head, trained on 2 and 3.
+5. Gold set: good / bad / missed marks from Alexey on the review page; precision = share of flagged spans whose fix gives >= 0.03 drop; recall against stylint spans and the gold set.
