@@ -38,3 +38,42 @@ def main(src, name, *flags):
 
 if __name__ == "__main__":
     main(*sys.argv[1:])
+
+
+def long_rows(src):
+    """fixable.py output on long texts -> long-kind rows with aligned paragraphs.
+
+    Span fixes never cross a sentence, so splitting both texts on blank lines keeps paragraphs 1:1;
+    documents where the counts differ are skipped."""
+    rows = []
+    for line in open(src, encoding="utf-8"):
+        r = json.loads(line)
+        before, after = r["text"], r["final_text"]
+        bp, ap = before.split("\n\n"), after.split("\n\n")
+        if len(bp) != len(ap):
+            print(f"  skip {r['id']}: {len(bp)} vs {len(ap)} paragraphs", file=sys.stderr)
+            continue
+        hl = [h for h in r.get("highlights", []) if h.get("selected")]
+        paragraphs, bpos, apos = [], 0, 0
+        for i, (b, a) in enumerate(zip(bp, ap)):
+            fx = [h for h in hl if h.get("applied") and bpos <= h["start"] < bpos + len(b)]
+            paragraphs.append({"i": i, "before": b, "after": a, "before_start": bpos, "after_start": apos,
+                               "before_score": None, "after_score": None, "changed": a != b,
+                               "gain": round(sum(h.get("gain") or 0 for h in fx), 3),
+                               "fixes": [{"text": h["text"], "fix": h.get("fix"), "gain": h.get("gain")} for h in fx]})
+            bpos += len(b) + 2
+            apos += len(a) + 2
+        rows.append({
+            "id": r["id"], "title": r.get("title", r["id"]), "kind": "long", "source": f"fixable:{Path(src).name}",
+            "versions": [
+                {"name": "before", "text": before, "score": r.get("score_before"),
+                 "words": [[h["start"], h["end"], round(h.get("gain") or 0, 3)] for h in hl]},
+                {"name": "after", "text": after, "score": r.get("score_after"), "words": []},
+            ],
+            "paragraphs": paragraphs,
+            "meta": {"changed": after != before, "words": len(before.split()),
+                     "paragraphs": len(bp), "rewritten": sum(p["changed"] for p in paragraphs),
+                     "fixes": [{"text": h["text"], "fix": h.get("fix"), "gain": h.get("gain"),
+                                "granularity": h.get("granularity"), "applied": h.get("applied")} for h in hl]},
+        })
+    return rows
