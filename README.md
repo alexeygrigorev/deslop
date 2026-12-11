@@ -13,6 +13,7 @@ Inspiration: Cadence-9B by Abhishek Eswaran (https://newmeasure.ai/research/cade
 Files:
 
 - `PLAN.md`: the plan and the decisions behind it.
+- `docs/product/`: positioning (natural writing, not detector evasion; highlighter is the main feature), findings, market, detectors.
 - `STATUS.md`: current status and next step of every workstream, and how to resume. Start here.
 - `FEEDBACK.md`: Alexey's judgments on outputs and the lessons for the model (machine copy: `data_gold/alexey_marks.jsonl`).
 - `LOG.md`: dated log of every step, command and result. Append, never rewrite.

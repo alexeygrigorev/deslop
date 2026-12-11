@@ -1,0 +1,41 @@
+# Findings
+
+What the experiments of 2026-12-10/11 taught us. Numbers are from the stylint slop detector (voi-slop-detect-380M, pinned), best of 4 samples unless noted. Details and dates in `LOG.md`.
+
+## About the detector
+
+- It rewards flat, transactional text. A rewrite of the "When Should Your AI Agent Ask for Help?" post dropped from 0.99 to 0.23 by removing its argument and turning into an event listing; Alexey: "too transactional and boring". A low score is not good writing.
+- It can be gamed by cosmetic edits: dropping a final period lowered a score. Such edits are now rejected.
+- It is noisy on short text. Posts under ~150 words barely move with real edits (a 120-word post: 0.986 original, 0.946 with flagged spans edited, 0.957 rewritten), and single fixes can swing 0.5+.
+- The document score is the worst 510-token chunk. In long texts several chunks sit near 1.0, so one fix never moves the document score; measure per window instead.
+- No single stylint rule moves it: injecting one violation into human text changes the score no more than a neutral sentence (+0.010). Fixing rules in AI text helps only for dash parentheticals (0.052), meta framing (0.031) and label colons (0.014). stylint rules and the detector catch different things.
+- Alexey's English voice-note transcripts score 0.006-0.024, the lowest of anything measured. His published Substack posts score a median 0.67 (edited AI drafts).
+
+## About rewriting models
+
+| Model | Prose median | Frontier median | Facts kept | Note |
+|---|---|---|---|---|
+| Base Qwen3.5-9B | 0.897 | 0.894 | 1.00 | copies the draft |
+| Cadence-9B (third party) | 0.385 | 0.350 | 0.73 / 0.57 | drops content |
+| SFT r1 | 0.722 | 0.476 | 0.80 / 0.67 | copies the draft |
+| SFT r2 | 0.332 | 0.367 | 0.31 / 0.45 | invents content |
+| DPO r1 | 0.538 | 0.484 | 0.80 / 0.68 | closest to Alexey's voice (blind judge 17/20 vs Cadence) |
+| SFT r4 | 0.333 | 0.408 | 0.50 / 0.53 | runs long, adds small invented opinions |
+
+- Training pairs made by having a model "slopify" human text teach invention when the draft summarizes the target (r2). Faithful drafts and a facts filter fix most of it.
+- Whole-post rewriting drops substance and invents details; low scores often come from that.
+- A model trained on whole drafts invents freely when given one paragraph.
+- Local span edits keep the author's text and facts; they are the only method that reached a mean below 0.2 on real posts (151 pipeline posts 0.607 -> 0.122), and they are the basis of the highlighter.
+- A base-model quality judge is too lenient (accepted "Every new agent session starts from zero." -> "Each agent session is completely independent from other sessions.").
+
+## About data and evaluation
+
+- The eval set needed filtering: many podwiki pages are metadata lists, and some writing-assistant units are planning notes, not posts.
+- A names/numbers/links fact check misses dropped ideas; it needs a content-coverage judge.
+- Fact checks must normalize ("two" = "2", case).
+- Posts must have no markdown.
+
+## About process
+
+- Read outputs, not only numbers (Alexey, 2026-12-10).
+- Pre-clean tells that come from the source (e.g. "Lightning Lesson on Maven" framing) before deslopping.
