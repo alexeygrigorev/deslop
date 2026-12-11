@@ -11,6 +11,9 @@ What the experiments of 2026-12-10/11 taught us. Numbers are from the stylint sl
 - No single stylint rule moves it: injecting one violation into human text changes the score no more than a neutral sentence (+0.010). Fixing rules in AI text helps only for dash parentheticals (0.052), meta framing (0.031) and label colons (0.014). stylint rules and the detector catch different things.
 - Alexey's English voice-note transcripts score 0.006-0.024, the lowest of anything measured, but they are speech, not written prose, so they are not a voice target (Alexey, 2026-12-11). His published Substack posts score a median 0.67 (edited AI drafts).
 
+- Human baseline, Simple English Wikipedia (2022-03-01 dump, pre-ChatGPT; same corpus as Alexey's minsearch/sqlitesearch benchmarks, which use a 2026 dump): 2,000 article leads (~300 words) score median 0.033, 78% below 0.2, 10% above 0.33, 2% above 0.5; 2,000 single paragraphs median 0.080, 71% below 0.2. So about 1 in 4 human-written encyclopedic texts lands above 0.2; the highest are template-like biography and media leads ("(born ...) is a former American ... best known for ..."). A score above 0.2 alone does not prove AI writing.
+- The same baseline shows which catalog regexes are not AI tells: on human wiki prose the 461 regex patterns fire 35.8 times per 1k words (our AI drafts: 83/1k). `tables`, `contraction`, `smart-quotes`, `en-dash`, `very`, `semicolon`, `rule-of-three-rhythm` and `banned-word` fire as often or more on human prose, so they are house-style rules, not tells. Strong ratios (AI vs wiki): `prose-question` 53x, `em-dash` 8x, `exclamation-marks` 6x, `casual-filler-added` 5x (bold, italic, bare URLs and emoji bullets are format/genre differences). Calibration: `data_local/simplewiki/tell_calibration.json`; AI side is only 25 drafts (6k words), so ratios are rough.
+
 ## About rewriting models
 
 | Model | Prose median | Frontier median | Facts kept | Note |
