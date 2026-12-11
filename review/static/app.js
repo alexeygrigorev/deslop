@@ -41,6 +41,13 @@ function hlRanges(text, words) {
   return out;
 }
 
+// span-level highlights (unslop check flags): every range shows, opacity scaled by its score gain
+function spanRanges(words) {
+  const w = (words || []).filter(([s, e, g]) => e > s && g > 0);
+  const max = Math.max(0.0001, ...w.map(v => v[2]));
+  return w.map(([s, e, g]) => ({ s, e, a: Math.min(0.75, 0.18 + 0.57 * g / max) }));
+}
+
 /* ---------- word diff (LCS over word and space tokens) ---------- */
 function tokens(t) {
   const out = []; const re = /\s+|\S+\s*/g; let m;  // words carry their trailing space
@@ -108,7 +115,7 @@ function renderSlice(text, lo, hi, L) {
 function layers(doc) {
   // per version: highlight ranges, span-like comments, diff marks, pending selection
   const vs = doc.versions, out = {};
-  for (const v of vs) out[v.name] = { hl: S.ui.hl ? hlRanges(v.text, v.words) : [], cm: [], ins: [], gone: [], dels: [], pending: null };
+  for (const v of vs) out[v.name] = { hl: S.ui.hl ? (v.hl === "spans" ? spanRanges(v.words) : hlRanges(v.text, v.words)) : [], cm: [], ins: [], gone: [], dels: [], pending: null };
   if (S.ui.cm) for (const c of docComments()) if (c.start != null && out[c.version] && c.target === "span") out[c.version].cm.push(c);
   if (S.ui.diff && vs.length >= 2) {
     const [a, b] = vs;
@@ -148,6 +155,7 @@ function renderPost(d, L) {
   const chips = [];
   if (m.changed != null) chips.push(m.changed ? `<span class="chip ok">rewrite accepted</span>` : `<span class="chip bad">kept original</span>`);
   if (m.rewrite_score != null && !m.changed) chips.push(`<span>best rewrite scored ${fmt(m.rewrite_score)}</span>`);
+  for (const n of m.notes || []) chips.push(`<span class="chip">${esc(n)}</span>`);
   if ((m.missing || []).length) chips.push(`<span class="chip warn">missing: ${esc(m.missing.join(", "))}</span>`);
   if ((m.invented || []).length) chips.push(`<span class="chip warn">invented: ${esc(m.invented.join(", "))}</span>`);
   const vs = d.versions;

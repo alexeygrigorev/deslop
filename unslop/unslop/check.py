@@ -128,11 +128,11 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
     # saturated windows: local highlights (see SATURATED)
     sents = sentences(text)
     sat = [w for w in wins if w["score"] >= SATURATED]
-    local = [c for w in sat for c in local_contexts(text, sents, w)]
-    if local:
-        for c, sc in zip(local, remote.score([text[c["ctx_start"]:c["ctx_end"]] for c in local])):
+    ctxs = [c for w in sat for c in local_contexts(text, sents, w)]
+    if ctxs:
+        for c, sc in zip(ctxs, remote.score([text[c["ctx_start"]:c["ctx_end"]] for c in ctxs])):
             c["local"] = round(sc, 4)
-        top = sorted([c for c in local if c["local"] >= LOCAL_FLAG], key=lambda c: -c["local"])
+        top = sorted([c for c in ctxs if c["local"] >= LOCAL_FLAG], key=lambda c: -c["local"])
         per_win = {}
         for c in top:
             if per_win.get(c["window"], 0) >= LOCAL_MAX:
@@ -198,7 +198,7 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
                 x["tell"] = x["tell"] or x["id"] in SAT_TELLS
             for x in f["stylint"]:
                 x["tell"] = x["tell"] or x["tag"] in SAT_TELLS
-            c = next((c for c in local if c["start"] < f["end"] and f["start"] < c["end"]), None)
+            c = next((c for c in ctxs if c["start"] < f["end"] and f["start"] < c["end"]), None)
             if c:
                 f["local"], f["ctx"] = c["local"], [c["ctx_start"], c["ctx_end"]]
         if f["source"] not in ("detector", "local"):
@@ -215,7 +215,7 @@ def analyze(text: str, *, scope: str | None = None, strict: bool = False, use_st
         "windows": [{"k": w["k"], "start": w["start"], "end": w["end"], "score": w["score"],
                      "score_local_fix": w["score_local_fix"],
                      "paragraphs": [paragraph_of(wins, a) for a, _ in w["pars"]]} for w in wins],
-        "saturated": sorted(sat_k), "local": local,
+        "saturated": sorted(sat_k), "local": ctxs,
         "flagged": out, "stylint": sty, "stylint_error": sty_err, "regex_hits": rx,
         "timing": {"detector_sec": round(t_det, 1), "rules_sec": round(t_rules, 1), "total_sec": round(time.time() - t0, 1)},
         "min_gain": min_gain if min_gain is not None else (0.035 if strict else 0.03),
