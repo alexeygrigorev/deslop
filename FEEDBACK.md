@@ -38,3 +38,7 @@ Every judgment Alexey gives on highlighter or rewrite output, with what was wron
 ## 2026-12-11: "maybe because the text is too big?" (Memory workshop kept as original)
 
 The best rewrite (0.29) was rejected for "invented: 2, Memory". Both were false positives of the fact check: "Duration: 2 hours" is the original's "two hours", and "Memory" came from an added `## Memory` heading (a real problem, but a markdown one). Length played a small part (more text, more chances to trip). Fix: `common.same_fact_present` treats number words and digits, and case, as the same fact; the heading is caught by the no-markdown gate.
+
+## 2026-12-11: "we need to be better than humanizer, let's compare"
+
+Blind Claude judge, 25 texts (10 frontier drafts, 15 pipeline posts), deslop span fixes vs Claude + blader/humanizer (a32f244): humanizer preferred 25/25 overall. Reasons: our fixer's splicing produced doubled words and broken grammar ("creates creates", "If if", "You need You need"), truncated sentences and dropped content; on short posts that already sound human, the version with the fewest edits won. Lesson: every edit must pass a fluency and meaning check, and the tool must leave good text alone. Scores alone said the opposite (deslop 8/15 below 0.2, humanizer 0/15).

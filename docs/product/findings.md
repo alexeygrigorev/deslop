@@ -25,7 +25,8 @@ What the experiments of 2026-12-10/11 taught us. Numbers are from the stylint sl
 - Training pairs made by having a model "slopify" human text teach invention when the draft summarizes the target (r2). Faithful drafts and a facts filter fix most of it.
 - Whole-post rewriting drops substance and invents details; low scores often come from that.
 - A model trained on whole drafts invents freely when given one paragraph.
-- Local span edits keep the author's text and facts; they are the only method that reached a mean below 0.2 on real posts (151 pipeline posts 0.607 -> 0.122), and they are the basis of the highlighter.
+- Local span edits keep most of the author's text, but the first fixer's splicing corrupted text (doubled words, broken grammar in 89/154 posts), and the detector scores broken text as human, so its 0.607 -> 0.122 on pipeline posts is not valid. In a blind Claude judgement on 25 texts, Claude applying blader/humanizer beat it 25/25 on overall quality; on Alexey's short posts the near-unchanged original usually won. Every edit needs a fluency and meaning gate.
+- The detector also rewards broken text: grammar errors and doubled words lower the score.
 - A base-model quality judge is too lenient (accepted "Every new agent session starts from zero." -> "Each agent session is completely independent from other sessions.").
 
 ## About data and evaluation

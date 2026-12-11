@@ -1,6 +1,6 @@
 # Status
 
-Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 15:25 CET.
+Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 16:20 CET.
 
 Goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
 
@@ -90,3 +90,7 @@ Status: done. 154 unpublished DataOps promotion units scored and highlighted (me
 - Eval report: `python3 scripts/eval_report.py data/eval/inputs.jsonl runs/<run>.jsonl ...` (prose subset), same for `inputs_frontier.jsonl`.
 - Subagents from the previous session do not survive it: if `scripts/fixable.py` or its page is missing or unfinished, restart that work from PLAN.md "Highlighter v2".
 - GLM 5.3 Flash is stopped for this project; `docker start pgx-glm53-flash` on both boxes brings it back.
+
+## Correction (2026-12-11 16:20)
+
+The span fixer's results (pipeline posts 0.607 -> 0.122; long-text and gated numbers that use it) are inflated: splicing corrupted text in 89/154 posts (doubled words, broken grammar), which the detector scores as human. A blind judge preferred Claude + blader/humanizer on 25/25 texts. Distillation (SFT r5) stopped before training, since its data came from the same fixer. A subagent is fixing the fixer (whole-sentence edits, fluency and meaning gates); then rerun the humanizer comparison. Humanizer reuse check (license, patterns, prompt variant) also running.
