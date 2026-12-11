@@ -13,6 +13,7 @@ Inspiration: Cadence-9B by Abhishek Eswaran (https://newmeasure.ai/research/cade
 Files:
 
 - `PLAN.md`: the plan and the decisions behind it.
+- `STATUS.md`: current status and next step of every workstream, and how to resume. Start here.
 - `LOG.md`: dated log of every step, command and result. Append, never rewrite.
 - `scripts/`: everything that runs (data build, training, eval, CLI).
 - `data/`, `runs/`, `models/`: local only, git-ignored. The real copies live on pgx2 in `~/deslop`.

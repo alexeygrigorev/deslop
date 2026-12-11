@@ -1,0 +1,85 @@
+# Status
+
+Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 10:10 CET.
+
+Goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
+
+## Results so far
+
+Best-of-4 on held-out drafts; "prose" = the 33 eval inputs that are prose and score >= 0.5; "frontier" = 29 drafts written by Claude Opus. Facts = share of names, numbers and links kept (`common.fact_keep`). Exact CPU scorer.
+
+| Model | Prose median | Prose < 0.2 | Frontier median | Frontier < 0.2 | Facts (prose/frontier) | Note |
+|---|---|---|---|---|---|---|
+| Base Qwen3.5-9B | 0.897 | 0/33 | 0.894 | 0/29 | 1.00 / 1.00 | |
+| Cadence-9B (third party, CC BY-NC) | 0.385 | 14/33 | 0.350 | 8/29 | 0.73 / 0.57 | drops content |
+| SFT r1 | 0.722 | 1/33 | 0.476 | 0/29 | 0.80 / 0.67 | copies the draft |
+| SFT r2 | 0.332 | 8/33 | 0.367 | 3/29 | 0.31 / 0.45 | invents content, rejected |
+| DPO r1 (on SFT r1) | 0.538 | 0/33 | 0.484 | 0/29 | 0.80 / 0.68 | best usable so far |
+
+Voice: blind judge (Claude Opus, 3 reference Substack sections) preferred DPO r1 over Cadence in 17/20 pairs.
+
+Not met yet: no model of ours gets frontier drafts below 0.2.
+
+## Workstreams
+
+### 1. Deslop model (SFT + DPO)
+
+| Item | Status | Where |
+|---|---|---|
+| SFT r4 | training on pgx2 (`deslop-sft-r4`), 56% at 10:06, ends ~11:40 | `/runs/sft-r4`, data `data/sft_r4.jsonl` (7,779 pairs: faithful drafts, facts and length filters) |
+| SFT r4 eval | queued on pgx2 (`r4_eval.sh`): merge, serve on 8003, eval both sets | `logs/r4_eval.log`, `runs/eval-r4-*.jsonl` |
+| DPO r2 (iterative, on DPO r1) | sampling DPO r1 on pgx1 (`r2_dpo.sh` on pgx2 drives it), then trains on pgx1, serves on 8005, evals | `logs/r2_dpo.log`, `logs/r2_dpo_pgx1.log` on pgx2 |
+| Notes -> text route | tested untrained (0.416 vs 0.481 direct on 10 frontier drafts); notes extraction for training paused | `scripts/notes_test.py`, `scripts/make_notes.py`, `data/pairs/notes_voice.jsonl` |
+
+Lessons: drafts that summarize their target teach the model to invent (r2); facts filter needs the fixed proxy; 2 epochs at lr 2e-4 overfits; DPO on real drafts helps without losing facts.
+
+Next: read r4 and DPO r2 outputs (not just numbers), then DPO on r4; notes-to-text SFT if r4 still copies.
+
+### 2. Rewrite-and-restore on real posts (Alexey's idea)
+
+| Item | Status | Where |
+|---|---|---|
+| Whole-post rewrite, first gate | done: big drops (0.95 -> 0.42, 0.91 -> 0.30) but outputs invented details and broke a URL | `data/restore_test_out.jsonl` on pgx1 |
+| Whole-post, strict (URLs masked, no missing and no invented facts, n=8) | running on pgx1 | `logs/restore2.log` on pgx1 |
+| Paragraph mode (prose paragraphs only, worst first, per-paragraph fact gate) | running on pgx1 | `logs/restore_par.log` on pgx1, `scripts/restore.py --unit paragraph` |
+
+Next: compare the two on the 10 worst pipeline posts, read the outputs, then wire the better one into `scripts/deslop.py`.
+
+### 3. Highlighter
+
+| Item | Status | Where |
+|---|---|---|
+| v1 occlusion highlighter | done; Alexey: boundaries wrong, some hits right, sentence-level tells missed | `scripts/highlight.py` |
+| v1 in stylint | pushed, `alexeygrigorev/stylint` a5df24e, CI green; too slow on CPU (17.5 min for 460 words); to be replaced by v2 | `stylint --highlight FILE` |
+| Tagger v1 (fast model, 0.14 s/page) | done; Spearman 0.70 vs occlusion; inherits bad boundaries | `~/deslop/runs/tagger-v1` (pgx2), `scripts/tagger/` |
+| v2 fixable spans (sentence/clause/phrase units, gain from verified rewrites) | subagent building, running on pgx1 (`deslop-vllm-fixable`) | `scripts/fixable.py`, review page to `scratchpad/fixable-review.html` |
+| Sentence-level verified suggestions | test running on pgx1 | `scripts/suggest.py`, `data/suggest_test_out.jsonl` |
+| Rule spans from stylint | done: 35,683/35,684 stylint findings reproduced as char spans | `scripts/rule_spans.py`, `data/rule_spans_*.jsonl` (pgx2) |
+| Rule sensitivity | done: no single rule moves the detector; fixes help only for dash-parenthetical (0.052), meta-framing (0.031), label-colon (0.014) | `scripts/rule_sensitivity.py`, `data/rule_sensitivity_summary.json` |
+| Gold set | started from Alexey's screenshots (9 marks) | `data_gold/alexey_marks.jsonl` |
+
+Next: v2 results against the gold set; retrain the tagger on v2 gain labels + rule categories; add good/bad/missed buttons to the review page; replace the stylint highlighter with v2/tagger.
+
+### 4. Titles (Alexey, 2026-12-11)
+
+Status: planned. The detector cannot judge ~10-word text. Plan: catalog title rules (structure-headings), a small AI-vs-human title classifier (AI: writing-assistant, podwiki, frontier titles; human: pre-2022 Alexey and DTC blog titles), rewrite candidates ranked by it.
+
+### 5. Catalog: all deslop knowledge in one place
+
+Status: done (first version). `catalog/tells.yaml` 524 tells in 10 categories from stylint (rules and prompts), AISL workshops-content (`_docs`, 27 simplify-pass commits), telegram-writing-assistant, bots-management skills and other repos. `catalog/README.md` has counts, measured findings, and 24 conflicts waiting for Alexey's decision. `catalog/tells_for_training.jsonl` 545 training rows. Validate with `python scripts/check_catalog.py`.
+
+Next: Alexey decides the conflicts; then sync stylint and skills to the catalog.
+
+### 6. Pipeline review
+
+Status: done. 154 unpublished DataOps promotion units scored and highlighted (median 0.595, 5 below 0.18). Page: https://claude.ai/artifact/NpBp5aETM5m49Bp1YrJM6G (private). Finding: posts under ~150 words barely move with edits; several units hold planning notes, not copy.
+
+## Resume in a new session
+
+- Read this file, then the end of `LOG.md`.
+- Boxes: `ssh pgx1`, `ssh pgx2` from the laptop (WiFi power saving is off; if SSH times out, go through pgx2: `ssh pgx2 'ssh -i ~/.ssh/id_ed25519_pgx1 10.77.53.1 ...'`). Work dir `~/deslop` on both.
+- What runs where: `docker ps` on both boxes; pipelines run as `nohup` scripts on pgx2 (`pgrep -fa "r4_eval|r2_dpo"`).
+- Logs: `~/deslop/logs/` on each box. Training output is unbuffered (`docker logs <name> | grep loss`).
+- Eval report: `python3 scripts/eval_report.py data/eval/inputs.jsonl runs/<run>.jsonl ...` (prose subset), same for `inputs_frontier.jsonl`.
+- Subagents from the previous session do not survive it: if `scripts/fixable.py` or its page is missing or unfinished, restart that work from PLAN.md "Highlighter v2".
+- GLM 5.3 Flash is stopped for this project; `docker start pgx-glm53-flash` on both boxes brings it back.
