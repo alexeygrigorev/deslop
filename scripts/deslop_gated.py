@@ -489,6 +489,7 @@ def try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, kind)
         return None, None, rec
     scores = scorer.score([d for _, d in docs])
     ranked = sorted(zip(docs, scores), key=lambda x: x[1])
+    llm_used = 0
     for (c, d), sc in ranked:
         cr = {"text": c, "score": round(sc, 3)}
         rec["candidates"].append(cr)
@@ -499,8 +500,10 @@ def try_edit(doc, s, e, cands, args, judge, scorer, ref, ideas, rng, base, kind)
         if cheap:
             cr["rejected"] = {"cheap": cheap}
             continue
-        if len(rec["candidates"]) > 1 + args.llm_tries + sum(1 for x in rec["candidates"] if x.get("rejected") in ("score",) or "cheap" in str(x.get("rejected", ""))):
-            pass
+        if llm_used >= args.llm_tries:  # judge calls are the slow part
+            cr["rejected"] = "not judged (limit)"
+            continue
+        llm_used += 1
         miss = coverage(judge, ideas, d)
         if miss:
             cr["rejected"] = {"coverage_missing": miss}
