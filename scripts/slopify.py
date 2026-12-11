@@ -8,7 +8,8 @@ import argparse
 import json
 import random
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from common import read_jsonl, slop_score, take_words, write_jsonl
 
@@ -87,26 +88,40 @@ def main():
                           "headings, phrasing and rhythm as the examples.")
     else:
         styles = [rng.choice(STYLES) for _ in rows]
-    with ThreadPoolExecutor(args.workers) as ex:
-        tail = FAITHFUL_TAIL if args.faithful else TAIL
-        drafts = list(ex.map(lambda a: call(args.url, args.model, a[0]["text"], a[1], a[2], tail),
-                             [(r, s, i) for i, (r, s) in enumerate(zip(rows, styles))]))
+    tail = FAITHFUL_TAIL if args.faithful else TAIL
+    slop_of = lambda r: r.get("slop", r.get("slop_gpu"))
     pairs, dropped = [], 0
-    for r, d in zip(rows, drafts):
-        if not d:
-            dropped += 1
-            continue
-        if args.no_score:
-            pairs.append({"id": r["id"], "source": r.get("source", ""), "kind": r.get("kind", ""),
-                          "draft": d, "target": r["text"], "target_slop": r["slop"]})
-            continue
-        s = slop_score(d)
-        # keep only drafts that really read as AI, otherwise the pair teaches nothing
-        if s < args.min_draft_slop:
-            dropped += 1
-            continue
-        pairs.append({"id": r["id"], "source": r.get("source", ""), "draft": d, "draft_slop": s,
-                      "target": r["text"], "target_slop": r["slop"]})
+    # --no-score: append each pair as soon as its draft arrives, so a crash late in a long run keeps the work
+    done = set()
+    if args.no_score and os.path.exists(args.out):
+        done = {json.loads(l)["id"] for l in open(args.out, encoding="utf-8")}
+    todo = [(i, r, s) for i, (r, s) in enumerate(zip(rows, styles)) if r["id"] not in done]
+    out = open(args.out, "a", encoding="utf-8") if args.no_score else None
+    with ThreadPoolExecutor(args.workers) as ex:
+        futs = {ex.submit(call, args.url, args.model, r["text"], s, i, tail): r for i, r, s in todo}
+        for fut in as_completed(futs):
+            r, d = futs[fut], fut.result()
+            if not d:
+                dropped += 1
+                continue
+            if args.no_score:
+                out.write(json.dumps({"id": r["id"], "source": r.get("source", ""), "kind": r.get("kind", ""),
+                                      "draft": d, "target": r["text"], "target_slop": slop_of(r)},
+                                     ensure_ascii=False) + "\n")
+                out.flush()
+                pairs.append(r["id"])
+                continue
+            s = slop_score(d)
+            # keep only drafts that really read as AI, otherwise the pair teaches nothing
+            if s < args.min_draft_slop:
+                dropped += 1
+                continue
+            pairs.append({"id": r["id"], "source": r.get("source", ""), "draft": d, "draft_slop": s,
+                          "target": r["text"], "target_slop": slop_of(r)})
+    if args.no_score:
+        out.close()
+        print(f"{len(pairs)} new pairs ({len(done)} already in {args.out}), {dropped} dropped")
+        return
     write_jsonl(args.out, pairs)
     print(f"{len(pairs)} pairs, {dropped} dropped")
 
