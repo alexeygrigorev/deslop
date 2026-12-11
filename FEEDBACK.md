@@ -34,3 +34,7 @@ Every judgment Alexey gives on highlighter or rewrite output, with what was wron
 3. The model leaves known tells in place ("what improved and what broke", "I'll show how I turned this mistake into"): train on tells it should fix, e.g. DPO pairs where the chosen side fixes a flagged tell and the rejected side keeps it.
 4. Formatting: no markdown in posts; never break punctuation.
 5. Pre-clean source tells (platform framing, lead-ins, filler) and skip units that are notes, not posts.
+
+## 2026-12-11: "maybe because the text is too big?" (Memory workshop kept as original)
+
+The best rewrite (0.29) was rejected for "invented: 2, Memory". Both were false positives of the fact check: "Duration: 2 hours" is the original's "two hours", and "Memory" came from an added `## Memory` heading (a real problem, but a markdown one). Length played a small part (more text, more chances to trip). Fix: `common.same_fact_present` treats number words and digits, and case, as the same fact; the heading is caught by the no-markdown gate.

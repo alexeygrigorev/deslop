@@ -85,3 +85,19 @@ def fact_keep(source: str, output: str) -> float:
     if not facts:
         return 1.0
     return sum(f in output for f in facts) / len(facts)
+
+
+NUMBER_WORDS = {w: str(i) for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty".split())}
+
+
+def same_fact_present(fact: str, text: str) -> bool:
+    """True if `fact` is in `text` up to case and number words ("2" vs "two", "Memory" vs "memory")."""
+    low = text.lower()
+    if fact.lower() in low:
+        return True
+    words = re.findall(r"[a-z]+", low)
+    if fact.isdigit():
+        return any(NUMBER_WORDS.get(w) == fact for w in words)
+    return NUMBER_WORDS.get(fact.lower()) in re.findall(r"\d+", text)

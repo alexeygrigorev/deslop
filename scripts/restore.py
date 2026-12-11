@@ -14,7 +14,7 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from common import TOKEN_FACT_RE, _is_fact, fact_keep, read_jsonl, write_jsonl
+from common import TOKEN_FACT_RE, _is_fact, fact_keep, read_jsonl, same_fact_present, write_jsonl
 from gpu_score import GpuScorer
 from rewrite import call
 
@@ -145,8 +145,9 @@ def main():
 
         def diff(t):
             ft = facts(t)
-            return (sorted(f for f in fo if f not in t),
-                    sorted(f for f in ft - fo if not any(f in x for x in fo) and f not in orig))
+            # same fact in another form ("two" vs "2", "memory" vs "Memory") is not missing or invented
+            return (sorted(f for f in fo if not same_fact_present(f, t)),
+                    sorted(f for f in ft - fo if not same_fact_present(f, orig)))
 
         clean = [(t, s) for t, s in zip(rews, sc) if diff(t) == ([], [])]
         rew, rew_s = min(clean or list(zip(rews, sc)), key=lambda x: x[1])
