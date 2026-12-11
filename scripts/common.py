@@ -60,12 +60,27 @@ def slop_score(text: str) -> float:
 TOKEN_FACT_RE = re.compile(r"\b(?:\d[\d.,%]*|[A-Z][A-Za-z0-9]+(?:[-.][A-Za-z0-9]+)*)\b|https?://\S+")
 
 
-def fact_keep(source: str, output: str) -> float:
-    """Share of numbers, capitalized names and links from source that appear in output.
+SENTENCE_START_RE = re.compile(r"(?:^|[.!?:]\s+|\n\s*(?:[-*#>]+\s*|\d+[.)]\s*)?)$")
 
-    A cheap proxy for fact preservation; sentence-initial words count too, so it is an
-    underestimate, and it is used only to filter preferred samples."""
-    facts = {m.group(0).rstrip(".,") for m in TOKEN_FACT_RE.finditer(source)}
+
+def _is_fact(text: str, m: re.Match) -> bool:
+    tok = m.group(0)
+    if tok.startswith("http") or any(c.isdigit() for c in tok):
+        return True
+    # a capitalized word at the start of a sentence or line ("The", "We") is not a name,
+    # unless it has inner capitals or dots (DataTalks.Club, GitHub)
+    if SENTENCE_START_RE.search(text[max(0, m.start() - 6):m.start()]) and not any(
+            c.isupper() or c == "." for c in tok[1:]):
+        return False
+    return True
+
+
+def fact_keep(source: str, output: str) -> float:
+    """Share of numbers, names and links from source that appear in output.
+
+    A cheap proxy for fact preservation. Capitalized words at the start of a sentence or
+    line are skipped unless they look like names; used to filter training pairs and samples."""
+    facts = {m.group(0).rstrip(".,") for m in TOKEN_FACT_RE.finditer(source) if _is_fact(source, m)}
     facts = {f for f in facts if len(f) > 1}
     if not facts:
         return 1.0
