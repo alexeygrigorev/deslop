@@ -98,3 +98,4 @@
 - 06:50 Queued `scripts/r3_sft.sh` on pgx2 (after the r2 eval): 5,000 unused human targets (owt 2,000, shp 1,700, enron 1,300) + voice targets slopified with `--faithful` by base Qwen on pgx2, GPU-scored, `build_sft.py` (facts filter) over all pair files -> `data/sft_r3.jsonl`, SFT r3 from base, 2 epochs, lr 2e-4. Log `logs/r3_sft.log`.
 - 06:45 SFT r2 frontier (29 prose): single median 0.462, 0 below 0.2; best-of-4 median 0.367, 3/29, facts 0.39 (r1 0.476, 0/29, facts 0.60; Cadence 0.350, 8/29, facts 0.57). Same pattern: lower scores, fewer facts. Round 3 pipeline now running.
 - 07:00 `--faithful` drafts on the 340 voice targets: median share of target facts present in the draft 0.83 (old prompt 0.62); 197/340 pass the 0.8 filter (old 48/325). Human r3 faithful drafts generating on pgx2.
+- 07:13 DPO r1 finished on pgx1: 42 steps, 4,313 s, ~360 tokens/s (loss 0.69 -> ~0.66, reward accuracy noisy 0.44-0.69). Merging; then serve on pgx1:8004 and eval from pgx2.
