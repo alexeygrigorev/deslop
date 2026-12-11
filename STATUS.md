@@ -62,6 +62,10 @@ Now: `scripts/deslop_gated.py` (subagent building): pre-clean the original (plat
 
 Next: v2 results against the gold set; retrain the tagger on v2 gain labels + rule categories; add good/bad/missed buttons to the review page; replace the stylint highlighter with v2/tagger.
 
+### 7. Review tool (Alexey, 2026-12-11)
+
+Status: built. Local app in `review/`: `uv run --project review review` from the repo root (opens http://localhost:8765, or the next free port; 8766 when 8765 is taken). Post view (before/after, highlights, word diff) and long-text view (aligned paragraphs, "changed only" filter). Comments on spans, paragraphs or whole versions go to `data_gold/comments.jsonl`; `uv run --project review python review/export.py` turns them into gold rows, preference pairs and tell candidates. Sets in `review/sets/`: `posts-strict-dpo-r1` (8 posts). Add the long-text set with `python review/build_set.py long data/long_twa_par.jsonl --name long-twa-r1` once the pgx1 run finishes.
+
 ### 4. Titles (Alexey, 2026-12-11)
 
 Status: planned. The detector cannot judge ~10-word text. Plan: catalog title rules (structure-headings), a small AI-vs-human title classifier (AI: writing-assistant, podwiki, frontier titles; human: pre-2022 Alexey and DTC blog titles), rewrite candidates ranked by it.
