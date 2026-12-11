@@ -36,3 +36,12 @@ The slop score below 0.2 is a proxy, not the goal. It can be lowered by flat, tr
 1. Alexey's verdicts: share of agent-written posts he approves without rewriting; his good/bad marks on fixes in the review tool.
 2. Blind judgement: output reads more natural than the original and at least as good as Claude + humanizer, with meaning and facts intact.
 3. The detector score as a guardrail: it must not go up; a low score is a sanity check, never the target.
+
+## The solution can be a combination (Alexey, 2026-12-11)
+
+"If our solution at the end is a combination of multiple things it's fine as long as it solves my problem." Aim for the cheapest combination that gets posts approved without rewriting:
+1. Source: draft from Alexey's own words (notes, voice transcripts).
+2. Prevention: writing prompts carry the catalog rules and humanizer's patterns (MIT).
+3. Check: stylint rules + highlighter flag what slipped through; fixes only where they pass the meaning and fluency gates.
+4. Review: Alexey approves or marks; marks feed the rules and the checker.
+A custom model is used only where it beats Claude + humanizer on a blind test or Alexey's marks.
