@@ -22,6 +22,23 @@ from common import TOKEN_FACT_RE, _is_fact, same_fact_present
 from . import remote, tells
 
 SCORE_TOL = 0.02
+# Punctuation guard (2026-12-12): the detector rewards deleted commas ("Sometimes," -> "Sometimes"), so a score
+# gain only counts when it also holds with the commas stripped from both texts. Every score comparison (best-of-k
+# pick, the per-window and whole-text fix guards, the round's gain) uses the raw score and the comma-stripped one.
+# Commas inside numbers (1,000) stay. A fix whose words don't change (punctuation-only) is rejected by the gate.
+COMMA_RE = re.compile(r",(?=\s|$)")
+
+
+def strip_commas(text: str) -> str:
+    return COMMA_RE.sub("", text)
+
+
+def score2(texts: list[str]) -> list[tuple[float, float]]:
+    """(raw score, comma-stripped score) for each text, in one call."""
+    if not texts:
+        return []
+    s = remote.score(list(texts) + [strip_commas(t) for t in texts])
+    return list(zip(s[:len(texts)], s[len(texts):]))
 DASH_RE = re.compile(r"\s[-–—]\s|[—–]|--")
 URL_RE = re.compile(r"https?://\S+")
 # month and weekday names as whole words, case-sensitive (fixable.MONTH_DAY_RE also matches "Maybe", "Monitor")
@@ -83,6 +100,16 @@ def run_claude(system: str, user: str, model: str | None = None, timeout: int = 
 
 
 def run_claude_json(system: str, user: str, model: str | None = None, timeout: int = 600) -> dict:
+    """run_claude_json_once, retried once when the answer isn't parseable JSON (seen on write-v4 rule-of-100)."""
+    try:
+        return run_claude_json_once(system, user, model, timeout)
+    except RuntimeError as ex:
+        if "could not parse" not in str(ex):
+            raise
+        return run_claude_json_once(system, user, model, timeout)
+
+
+def run_claude_json_once(system: str, user: str, model: str | None = None, timeout: int = 600) -> dict:
     """Claude Code CLI (`claude -p`), non-interactive, no tools, no CLAUDE.md/skills (--safe-mode, empty cwd).
     The answer must be one JSON object; returns {"data": obj, "cost": ..., "sec": ..., "model": ...}."""
     exe = shutil.which("claude") or "claude"
@@ -111,7 +138,10 @@ def run_claude_json(system: str, user: str, model: str | None = None, timeout: i
     try:
         data = json.loads(m.group(0)) if m else None
     except json.JSONDecodeError:
-        data = None
+        try:  # the object followed by trailing text that has a brace
+            data = json.JSONDecoder().raw_decode(body[body.index("{"):])[0]
+        except (ValueError, json.JSONDecodeError):
+            data = None
     if not isinstance(data, dict):
         raise RuntimeError(f"could not parse Claude's answer: {body[:300]}")
     return {"data": data, "cost": env.get("total_cost_usd"), "sec": round(sec, 1), "model": model or "default"}
@@ -245,26 +275,33 @@ def fix(report: dict, model: str | None = None, vet=None) -> dict:
     # score as a guide: each fix's effect on its window, then per window drop the worst fixes while the window
     # scores higher than it did before
     wins = {w["k"]: w for w in report["windows"]}
+    # punctuation guard: each window's comma-stripped score is a second baseline
+    win_nc = {w["k"]: s for w, s in zip(report["windows"],
+                                        remote.score([strip_commas(text[w["start"]:w["end"]]) for w in report["windows"]]))} if applied else {}
     if applied:
         jobs = []
         for a in applied:
             w = wins[a["window"]]
             jobs.append(apply_edits(text[w["start"]:w["end"]], [(a["start"] - w["start"], a["end"] - w["start"], a["new"])]))
-        for a, s in zip(applied, remote.score(jobs)):
+        for a, (s, snc) in zip(applied, score2(jobs)):
             a["score_delta"] = round(s - wins[a["window"]]["score"], 4)
+            a["score_delta_nc"] = round(snc - win_nc[a["window"]], 4)
     win_after = []
     for w in report["windows"]:
-        mine = sorted([a for a in applied if a["window"] == w["k"]], key=lambda a: a.get("score_delta", 0))
+        mine = sorted([a for a in applied if a["window"] == w["k"]],
+                      key=lambda a: max(a.get("score_delta", 0), a.get("score_delta_nc", 0)))
         base = text[w["start"]:w["end"]]
         s_after = w["score"]
         while mine:
             ed = [(a["start"] - w["start"], a["end"] - w["start"], a["new"]) for a in mine]
-            s_after = remote.score([apply_edits(base, ed)])[0]
-            if s_after <= w["score"]:
+            s_after, nc_after = score2([apply_edits(base, ed)])[0]
+            if s_after <= w["score"] and nc_after <= win_nc[w["k"]]:
                 break
             worst = mine.pop()
             applied.remove(worst)
-            rejected.append({**worst, "gate": f"score_up_together:{s_after - w['score']:+.3f}"})
+            why = (f"score_up_together:{s_after - w['score']:+.3f}" if s_after > w["score"]
+                    else f"score_up_no_commas:{nc_after - win_nc[w['k']]:+.3f}")
+            rejected.append({**worst, "gate": why})
             s_after = w["score"]
         win_after.append(s_after)
     final = apply_edits(text, [(a["start"], a["end"], a["new"]) for a in applied])
@@ -334,6 +371,14 @@ def doc_score(text: str, local: bool = False) -> float:
     return max(remote.score([w["text"] for w in wins]))
 
 
+def doc_score2(text: str, local: bool = False) -> tuple[float, float]:
+    """(raw, comma-stripped) check score of text, max over its windows."""
+    from . import check as chk
+    wins = chk.split_windows(text, chk.LOCAL_WORDS if local else None)
+    s = score2([w["text"] for w in wins])
+    return max(x[0] for x in s), max(x[1] for x in s)
+
+
 def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict | None = None, accept=None,
          log=print, report: dict | None = None, source: str | None = None, claims: bool = True) -> dict:
     """Highlight, fix only the highlighted sentences, highlight again; until nothing is highlighted, nothing is
@@ -365,14 +410,18 @@ def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict 
         rej = [{**r, "round": rnd, "applied": False} for r in res["rejected"]]
         applied = list(res["applied"])
         new_text = res["text"]
-        # no-increase guard on the whole text: drop the worst fixes until the score is not higher than before
-        s_new = doc_score(new_text, local) if applied else report["score"]
-        while applied and s_new > report["score"]:
-            worst = max(applied, key=lambda a: a.get("score_delta", 0))
+        # no-increase guard on the whole text, raw and with commas stripped: drop the worst fixes until neither score
+        # is higher than before
+        nc_old = doc_score2(report["text"], local)[1]
+        s_new, nc_new = doc_score2(new_text, local) if applied else (report["score"], nc_old)
+        while applied and (s_new > report["score"] or nc_new > nc_old):
+            worst = max(applied, key=lambda a: max(a.get("score_delta", 0), a.get("score_delta_nc", 0)))
             applied.remove(worst)
-            rej.append({**worst, "round": rnd, "applied": False, "gate": f"score_up:{s_new - report['score']:+.3f}"})
+            why = (f"score_up:{s_new - report['score']:+.3f}" if s_new > report["score"]
+                    else f"score_up_no_commas:{nc_new - nc_old:+.3f}")
+            rej.append({**worst, "round": rnd, "applied": False, "gate": why})
             new_text = apply_edits(report["text"], [(a["start"], a["end"], a["new"]) for a in applied])
-            s_new = doc_score(new_text, local) if applied else report["score"]
+            s_new, nc_new = doc_score2(new_text, local) if applied else (report["score"], nc_old)
         if not applied:
             log(f"round {rnd}: nothing applied ({len(rej)} rejected)")
             fixes += rej
@@ -388,7 +437,9 @@ def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict 
             fixes += [{**a, "round": rnd, "applied": False, "gate": "score_up"} for a in applied] + rej
             break
         fixes += [{**a, "round": rnd, "applied": True} for a in applied] + rej
-        gain = new["score"] < report["score"] - 0.005 or _n_real(new) < _n_real(report)
+        # a round counts as a gain only when the score also drops with commas stripped (nc_new was checked above)
+        gain = ((new["score"] < report["score"] - 0.005 and nc_new < nc_old - 0.005)
+                or _n_real(new) < _n_real(report))
         hist.append({"round": rnd, "score": new["score"], "flagged": len(new["flagged"]), "applied": len(applied),
                      "saturated": new.get("saturated", []), "highlights": highlights(new)})
         log(f"round {rnd}: applied {len(applied)}, score {new['score']:.3f}, {len(new['flagged'])} highlighted")

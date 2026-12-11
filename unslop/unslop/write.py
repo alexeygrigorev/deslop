@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -27,6 +28,11 @@ from . import remote
 from . import tells
 
 VOICE = Path(__file__).resolve().parents[1] / "examples" / "voice" / "examples.jsonl"
+# Many-shot voice (2026-12-12): 38 passages Alexey wrote before 2023 (19 LinkedIn posts, 12 Stack Exchange answers,
+# DTC blog, course READMEs), each scoring < 0.2, picked from data_local/sft_voice/passages_scored.jsonl. They come
+# from his data export, so they stay out of git (data_local/). Without the file, the 6 short examples above are used.
+VOICE_MANY = Path(os.environ.get("UNSLOP_VOICE_EXAMPLES") or
+                  Path(__file__).resolve().parents[2] / "data_local" / "voice_manyshot" / "examples.jsonl")
 
 KINDS = {
     "linkedin": "A LinkedIn post: 80-220 words, short paragraphs separated by blank lines, plain text. "
@@ -74,8 +80,8 @@ Answer with JSON only, no code fence: {"points": [{"point": "...", "optional": f
 # of near copies. None of them asks for anything the voice rules forbid.
 ANGLES = [
     "Stay as close to the SOURCE wording and order as you can; change only what a transcript breaks.",
-    "Tell it in the first person, as what he has and what he wants (\"I have\", \"I want\", \"I would\"), and use "
-    "\"you\" for the reader only where the SOURCE does.",
+    "Write it like his LinkedIn posts in the examples: open with the plain news or situation in one sentence, then "
+    "say what it is and why in a few short paragraphs, and end on the practical line (a link, what happens next).",
     "Write it like his StackExchange answers in the examples: a few longer sentences that give the reasoning "
     "(because, since, so, although) next to short ones, in 2-4 paragraphs.",
     "Write it like his DTC blog examples: explain the idea plainly to a colleague who hasn't heard it, in the order "
@@ -84,15 +90,27 @@ ANGLES = [
 
 
 def voice_examples() -> list[dict]:
-    return [json.loads(l) for l in open(VOICE, encoding="utf-8") if l.strip()]
+    path = VOICE_MANY if VOICE_MANY.exists() else VOICE
+    return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+
+
+MANY_SHOT = """Below are {n} passages Alexey wrote himself before AI tools existed: LinkedIn posts first, then Stack Exchange answers, blog and course text. This is how he writes. Imitate how he writes, not what he wrote about:
+- how he opens (the plain news, his situation or a direct answer in the first sentence),
+- his sentence shapes: a longer sentence with because, so, but, although or a "which" clause next to a short one, full sentences with articles and pronouns, commas where English needs them,
+- how plain and unpolished it is: everyday words, small hedges (I think, I believe, quite, usually), no tidy summary, no hook, and he stops when he's done.
+Take no facts, names, links, numbers or phrases from them; the content comes only from the SOURCE. Where an example breaks the house rules above (a dash, an emoji, a list, a question to the reader, "=)"), the rules win."""
 
 
 def build_prompt(source: str, kind: str, brief: str | None, points: list[dict] | None = None) -> tuple[str, str]:
     tl = tells.prompt_tells([], "posts", n_general=25)
-    ex = "\n\n".join(f"Example {i} ({e['date']}):\n<<<\n{e['text']}\n>>>" for i, e in enumerate(voice_examples(), 1))
+    exs = voice_examples()
+    ex = "\n\n".join(f"Example {i} ({e.get('source', 'prose')}, {e['date']}):\n<<<\n{e['text']}\n>>>"
+                      for i, e in enumerate(exs, 1))
+    intro = (MANY_SHOT.format(n=len(exs)) if len(exs) > 10
+             else "Style examples, Alexey's own writing (match the register and rhythm, not the topics):")
     system = (WRITE_RULES + "\n" + VOICE_GUIDE + "\nAI-writing tells to avoid (from our catalog):\n"
               + "\n".join(tells.brief(t) for t in tl)
-              + "\n\nStyle examples, Alexey's own writing (match the register and rhythm, not the topics):\n\n" + ex
+              + "\n\n" + intro + "\n\n" + ex
               + '\n\nAnswer with JSON only, no code fence: {"post": "<the post>", "key_points": ["<each point from the '
               'SOURCE that the post makes, one short line each>"]}')
     user = f"Kind: {KINDS[kind]}" + (f" At most {MAX_CHARS[kind]} characters." if MAX_CHARS.get(kind) else "") + "\n"
@@ -287,6 +305,9 @@ def repair_final(post: str, claims: list[dict], source: str, accept, model: str 
     return (post, claims, info) if why else (new, left, info)
 
 
+NC_TOL = 0.05  # how much worse than the best comma-stripped score a draft may be and still win on its raw score
+
+
 def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k: int, model: str | None,
                log=print) -> dict:
     """k drafts in parallel, gated, coverage- and claim-checked, scored; returns the winner and all candidates.
@@ -307,20 +328,30 @@ def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k:
         claims = [f.result() for f in fcl]
     cost.append(cl.get("cost") or 0.0)
     cost += [x[1] for x in claims]
-    scores = remote.score([c["post"].strip() for c in cands])  # scored as published, no trailing newline (it moves the score by ~0.04)
-    for c, s, (uc, _) in zip(cands, scores, claims):
-        c["score"] = s
+    # scored as published, no trailing newline (it moves the score by ~0.04); also with commas stripped
+    scores = fx.score2([c["post"].strip() for c in cands])
+    for c, (s, snc), (uc, _) in zip(cands, scores, claims):
+        c["score"], c["score_nc"] = s, snc
         cv = cov.get(c["id"], {"lost": ["coverage check gave no answer"], "invented": []})
         c["lost"], c["invented"] = cv["lost"], cv["invented"]
         c["claims"] = uc
         c["ok"] = not c["gates"] and not c["lost"] and not c["invented"] and not c["claims"]
-        log(f"draft {c['id']}: score {s:.3f}, {len(c['post'].split())} words, {len(c['post'])} chars, "
+        log(f"draft {c['id']}: score {s:.3f} (no commas {snc:.3f}), {len(c['post'].split())} words, {len(c['post'])} chars, "
             + ("passes" if c["ok"] else f"fails: gates {c['gates']} lost {c['lost']} invented {c['invented']} "
                f"claims {[x['claim'] for x in c['claims']]}"))
 
-    def badness(c):
+    def tier(c):
         return (0 if c["ok"] else 1,
-                3 * len(c["lost"]) + 3 * len(c["invented"]) + 3 * len(c["claims"]) + len(c["gates"]), c["score"])
+                3 * len(c["lost"]) + 3 * len(c["invented"]) + 3 * len(c["claims"]) + len(c["gates"]))
+    # Punctuation guard: within the best tier the lowest raw score wins, but only among drafts whose comma-stripped
+    # score is within NC_TOL of the tier's best. A draft whose raw lead disappears without commas can't win on it.
+    # (Ranking by the comma-stripped score alone was tried: most drafts sit at 0.003-0.04 without commas, so it
+    # picked on noise.)
+    best = min(tier(c) for c in cands)
+    nc_min = min(c["score_nc"] for c in cands if tier(c) == best)
+
+    def badness(c):
+        return (tier(c), 0 if c["score_nc"] <= nc_min + NC_TOL else 1, c["score"])
     win = min(cands, key=badness)
     repaired = None
     if win["claims"] or win["invented"]:
@@ -332,9 +363,9 @@ def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k:
         gates = draft_gates(post, source, kind, allow_lists, brief)
         log(f"repaired draft {win['id']}: {len(bad)} unsupported claims -> {len(left)}, gates {gates}")
         if len(left) < len(bad) and not [g for g in gates if g not in win["gates"]]:
-            s = remote.score([post.strip()])[0]
+            s, snc = fx.score2([post.strip()])[0]
             repaired = {"from": win["post"], "claims_before": bad, "claims_after": left, "score_before": win["score"]}
-            win = {**win, "post": post, "score": s, "claims": left, "invented": [], "gates": gates,
+            win = {**win, "post": post, "score": s, "score_nc": snc, "claims": left, "invented": [], "gates": gates,
                    "ok": not gates and not win["lost"] and not left}
     return {"winner": win, "candidates": cands, "allow_lists": allow_lists, "cost": sum(cost), "repaired": repaired}
 
@@ -478,13 +509,15 @@ def write(source: str, kind: str = "linkedin", brief: str | None = None, model: 
                             "saturated": report.get("saturated", []), "highlights": fx.highlights(report)})
         else:
             log(f"final repair rejected: {info.get('why')}")
-    cands = [{"id": c["id"], "angle": c["angle"], "score": c["score"], "ok": c["ok"], "gates": c["gates"],
+    cands = [{"id": c["id"], "angle": c["angle"], "score": c["score"], "score_nc": c["score_nc"], "ok": c["ok"], "gates": c["gates"],
               "lost": c["lost"], "invented": c["invented"], "claims": c.get("claims", []), "post": c["post"],
               "redrafted": len(c["tries"]) > 1} for c in bd["candidates"]]
     return {"source": source, "kind": kind, "brief": brief, "draft": draft, "post": post, "key_points": points,
             "picked": win["id"], "candidates": cands, "repaired": bd.get("repaired"),
             "draft_gates_final": draft_gates(post, source, kind, allow, brief),
             "score_draft": win["score"], "score_checked": history[0]["score"], "score": fx.doc_score(post),
+            "score_draft_nc": win["score_nc"], "score_nc": fx.doc_score2(post)[1],
+            "commas_per_100w": {"draft": commas100(draft), "final": commas100(post)},
             "paragraph_pass": pp.get("applied", []), "rounds": history, "fixes": fixes,
             "checked_text": pp.get("text") or draft, "remaining": fx.highlights(report),
             "house_style": lp.get("house_style", {}), "grammar": lp.get("grammar", {}),
@@ -493,6 +526,10 @@ def write(source: str, kind: str = "linkedin", brief: str | None = None, model: 
             "words_changed_source_final": round(fx.words_changed(source, post), 1),
             "unsupported_facts": unsupported(post, source), "claude_cost": round(sum(cost), 4),
             "claude_sec": round(sum(claude_sec), 1)}
+
+
+def commas100(text: str) -> float:
+    return round(100 * len(fx.COMMA_RE.findall(text)) / max(1, len(text.split())), 1)
 
 
 def summary(r: dict) -> str:
@@ -524,7 +561,9 @@ LEGEND = ("Columns: SOURCE = Alexey's raw material (the input: a note or voice t
           "first version (best of 4 drafts, claim-checked against the source); FINAL = after the highlight -> fix "
           "rounds (each fix claim-checked, no score increase) and the house-style and grammar passes. Highlights = "
           "what the highlighter flags in that version (darker = bigger score gain from a rewrite). Score = slop "
-          "score, a guide; the north star is below 0.2.")
+          "score, a guide; the north star is below 0.2. From v4: drafts are written with 38 of Alexey's pre-2023 "
+          "passages as voice examples, and every score comparison also scores both texts with commas stripped (the "
+          "detector rewards deleted commas); meta.score_nc gives the comma-stripped draft and final scores.")
 
 
 def review_row(r: dict, rid: str, title: str) -> dict:
@@ -536,10 +575,12 @@ def review_row(r: dict, rid: str, title: str) -> dict:
                          {"name": "final", "text": r["post"], "score": r["score"], "hl": "spans",
                           "words": fx.span_words(r["remaining"])}],
             "meta": {"notes": [LEGEND], "legend": LEGEND, "changed": r["post"] != r["draft"], "kind": r["kind"], "rounds": r["rounds"],
+                     "score_nc": {"draft": r.get("score_draft_nc"), "final": r.get("score_nc")},
+                     "commas_per_100w": r.get("commas_per_100w"),
                      "invented": r["unsupported_facts"], "unsupported_claims": r.get("unsupported_claims", []),
                      "key_points": r["key_points"], "chars": r.get("chars"),
                      "words_changed_draft_final": r.get("words_changed_draft_final"),
-                     "picked": r.get("picked"), "drafts": [{k: c.get(k) for k in ("id", "angle", "score", "ok", "gates", "lost", "invented", "claims")}
+                     "picked": r.get("picked"), "drafts": [{k: c.get(k) for k in ("id", "angle", "score", "score_nc", "ok", "gates", "lost", "invented", "claims")}
                                                            for c in r.get("candidates", [])],
                      "draft_gates_final": r.get("draft_gates_final", []),
                      "fixes": [{"sentence": a["old"], "text": "", "fix": a["new"], "granularity": "paragraph",
