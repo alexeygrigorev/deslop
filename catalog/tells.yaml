@@ -10695,7 +10695,10 @@ tells:
   name: Leading with the format or platform
   category: content-fabrication
   kind: content
-  scope: posts, emails
+  scope:
+    - posts
+    - emails
+  merged_from: []
   description: Naming the event format or platform ("a free 60 minute Lightning Lesson on Maven") up front or repeatedly. Readers care about what they will learn or get; the format belongs in one logistics line at most.
   bad:
     - "Lightning Lesson on Maven: Friday 8 January 2027"
