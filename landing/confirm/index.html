@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Confirm your email for Unslop</title>
+  <link rel="stylesheet" href="../assets/unslop.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <script src="../assets/unslop-signup.js" defer></script>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow"><a href="../">Unslop</a></p>
+  <h1>Confirm your email</h1>
+  <form id="waitlist" class="signup" action="javascript:void(0);" novalidate
+        data-relay-list="https://relay.datatalks.club/api/public/lists/unslop"
+        data-enabled="false" aria-busy="false">
+    <p id="signup-status" class="status" role="status" aria-live="polite" hidden></p>
+    <p class="small">If the link expired, enter your email again and I'll send a new one.</p>
+    <label class="field" for="signup-email">Your email</label>
+    <div class="row">
+      <input id="signup-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@example.com" required>
+      <button id="signup-submit" type="submit">Join the waitlist</button>
+    </div>
+    <label class="consent" for="signup-consent">
+      <input id="signup-consent" name="consent" type="checkbox" required>
+      <span>I agree to get emails from Alexey Grigorev about Unslop.</span>
+    </label>
+    <div class="hp" aria-hidden="true">
+      <label for="signup-company">Company</label>
+      <input id="signup-company" name="company" type="text" tabindex="-1" autocomplete="off">
+    </div>
+    <noscript><p class="status is-error">Confirming needs JavaScript. You can also email me at <a href="mailto:alexey@datatalks.club?subject=Unslop%20waitlist">alexey@datatalks.club</a>.</p></noscript>
+  </form>
+  <footer>
+    <a href="mailto:alexey@datatalks.club">alexey@datatalks.club</a>
+    <a href="../#email">Email privacy</a>
+    <a href="https://datatalks.club/impressum/">Impressum</a>
+  </footer>
+</main>
+</body>
+</html>
