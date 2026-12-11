@@ -29,3 +29,10 @@ Unslop's place: a review aid, not an auto-rewriter.
 2. `unslop` service and CLI on pgx2.
 3. Wire into the social flow (agents call it before approval).
 4. Wire into the writing assistant (highlights and fixes on drafts).
+
+## How we measure success (Alexey, 2026-12-11: "the goal to achieve 0.2 is a proxy")
+
+The slop score below 0.2 is a proxy, not the goal. It can be lowered by flat, transactional or even broken text. Success is:
+1. Alexey's verdicts: share of agent-written posts he approves without rewriting; his good/bad marks on fixes in the review tool.
+2. Blind judgement: output reads more natural than the original and at least as good as Claude + humanizer, with meaning and facts intact.
+3. The detector score as a guardrail: it must not go up; a low score is a sanity check, never the target.
