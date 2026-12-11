@@ -121,3 +121,10 @@ h2 { font: 600 .78rem var(--body); letter-spacing: .08em; text-transform: upperc
 .setcard b { font-size: 1rem; }
 .keys { color: var(--muted); font-size: .82rem; margin-top: 24px; line-height: 2; }
 .keys kbd { font: .75rem var(--mono); background: var(--chip); padding: 1px 5px; border-radius: 3px; }
+
+/* fix list under a post (fixable.py sets) */
+.fixes { margin-top: 18px; }
+.fixes h2 { font-size: .95rem; margin: 0 0 8px; }
+.fixes ol { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; }
+.fixes .old { text-decoration: line-through; opacity: .75; }
+.fixes .new { font-weight: 600; }

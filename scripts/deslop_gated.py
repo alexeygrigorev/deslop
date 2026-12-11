@@ -494,30 +494,50 @@ def apply_edits(text, edits):
 
 
 def preclean(text, judge, scorer, rng, n=3):
-    tells = "\n".join(f"- {i}: {d}" for i, d in load_tells())
+    """Edits are pooled from n proposals and kept one at a time: each must only remove words, pass the
+    deterministic gates (facts may go with the framing, links may not), and the result must pass the
+    coverage gate (PLAN.md point 5). No pairwise judge here: the edits only delete source tells."""
+    tells = NL.join(f"- {i}: {d}" for i, d in load_tells())
     prompt = PRECLEAN.format(tells=tells, text=text)
     with ThreadPoolExecutor(n) as ex:
         props = list(ex.map(lambda k: parse_json(chat(judge.url, judge.model,
                      [{"role": "user", "content": prompt}], 0.0 if k == 0 else 0.5, 1500)), range(n)))
     ideas = ideas_of(judge, text)
-    tried, seen = [], set()
+    pool, seen = [], set()
     for p in props:
-        cand, applied = apply_edits(text, (p or {}).get("edits", []))
-        if not applied or cand in seen:
+        for e in (p or {}).get("edits", []) or []:
+            key = (str(e.get("old", "")), str(e.get("new", "")))
+            if key not in seen:
+                seen.add(key)
+                pool.append(e)
+    tried, cur, kept = [], text, []
+    for e in pool:
+        old, new = str(e.get("old", "")), str(e.get("new", ""))
+        if len(new.split()) > len(old.split()) - 1 and NL not in old.strip():
+            tried.append({"edits": [{"old": old, "new": new, "tell": e.get("tell", "")}], "ok": False,
+                          "gates": {"cheap": {"not a removal": True}}})
             continue
-        seen.add(cand)
-        if len(cand.split()) < 0.6 * len(text.split()):
-            tried.append({"edits": applied, "ok": False, "gates": {"cheap": {"too much removed": True}}})
+        cand, applied = apply_edits(cur, [e])
+        applied = [a for a in applied if not a["tell"].endswith("(repeated)") and "(format line)" not in a["tell"]] or applied
+        if cand == cur:
             continue
-        # facts may go with the framing ("Maven", "60"), links may not; coverage checks the rest
-        ok, rec = full_gates(judge, text, ideas, cand, rng, allow_missing_facts=True)
-        tried.append({"edits": applied, "text": cand, "ok": ok, "gates": rec})
-    good = [t for t in tried if t["ok"]]
-    if not good:
+        fails = cheap_gates(cur, cand, allow_missing=True)
+        tried.append({"edits": applied, "ok": not fails, "gates": {"cheap": fails}})
+        if not fails:
+            cur, kept = cand, kept + applied
+    cand, more = apply_edits(cur, [])  # deterministic: format lines, repeated date/time lines
+    if cand != cur and not cheap_gates(cur, cand, allow_missing=True):
+        cur, kept = cand, kept + more
+    if cur == text:
         return text, ideas, tried, None
-    sc = scorer.score([t["text"] for t in good])
-    best = min(zip(good, sc), key=lambda x: (-len(x[0]["edits"]), x[1]))[0]  # the most tells removed
-    return best["text"], ideas, tried, best
+    if len(cur.split()) < 0.6 * len(text.split()):
+        tried.append({"edits": kept, "ok": False, "gates": {"cheap": {"too much removed": True}}})
+        return text, ideas, tried, None
+    miss = coverage(judge, ideas, cur)
+    tried.append({"edits": kept, "text": cur, "ok": not miss, "gates": {"coverage_missing": miss}, "final": True})
+    if miss:
+        return text, ideas, tried, None
+    return cur, ideas, tried, {"edits": kept, "text": cur}
 
 
 # ---------------------------------------------------------------------------
@@ -577,6 +597,9 @@ def sentences(text, min_words=5):
     quotes = [m.span() for m in QUOTE_RE.finditer(text)]
     spans, pos = [], 0
     for line in text.split("\n"):
+        if re.match(r"^\s*[A-Z][\w ]{0,20}:\s", line):  # logistics label lines ("Time: ...") stay as they are
+            pos += len(line) + 1
+            continue
         for m in SENT_RE.finditer(line):
             s = m.group(0)
             a, b = pos + m.start(), pos + m.end()

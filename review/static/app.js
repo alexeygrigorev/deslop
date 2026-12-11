@@ -158,7 +158,17 @@ function renderPost(d, L) {
       <div class="colhead"><span class="name">${esc(v.name)}</span><span class="score g-${grade(v.score)}">${fmt(v.score)}</span><span class="grow"></span></div>
       <div class="verdicts">${verdictBar(v.name)}</div>
       <div class="text" data-v="${esc(v.name)}" data-base="0">${renderSlice(v.text, 0, v.text.length, L[v.name])}</div>
-    </div>`).join("")}</div>`;
+    </div>`).join("")}</div>${fixList(d.meta)}`;
+}
+
+// fixable.py sets: each highlighted span with the fix it proposes and the measured score gain
+function fixList(m) {
+  const fx = (m && m.fixes) || [];
+  if (!fx.length) return "";
+  return `<div class="fixes"><h2>Proposed fixes (${fx.length})</h2><ol>${fx.map(f =>
+    `<li><span class="old">${esc(f.text || "")}</span> → <span class="new">${esc(f.fix || "(delete)")}</span>
+     <span class="chip">${esc(f.granularity || "")}</span><span class="chip">-${fmt(f.gain)}</span>${f.applied ? "" : `<span class="chip">not applied</span>`}</li>`
+  ).join("")}</ol></div>`;
 }
 
 function renderLong(d, L) {
