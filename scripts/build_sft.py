@@ -9,12 +9,15 @@ import random
 import re
 import sys
 
-from common import read_jsonl, write_jsonl
+from common import fact_keep, read_jsonl, write_jsonl
 from rewrite import SYSTEM as VOICE_SYSTEM
 
 NEUTRAL_SYSTEM = ("Rewrite the user's draft so it reads like a person wrote it. Keep every fact, "
                   "name, number and link. Do not add facts. Return only the rewritten text.")
 MIN_DRAFT = 0.5
+# share of the target's names and numbers that must be in the draft; below this the pair
+# teaches the model to invent details (SFT r2 did, 2026-12-11)
+MIN_TARGET_FACTS = 0.8
 
 
 TOC_RE = re.compile(r"^#+ *(?:In this article|Table of contents|Contents)\s*\n+(?:[ \t]*[-*] .*\n?)+", re.M | re.I)
@@ -38,6 +41,9 @@ def main(out, *paths):
     for path in paths:
         for p in read_jsonl(path):
             if p.get("draft_slop") is None or p["draft_slop"] < MIN_DRAFT:
+                dropped += 1
+                continue
+            if fact_keep(p["target"], p["draft"]) < MIN_TARGET_FACTS:
                 dropped += 1
                 continue
             voice = p.get("kind") == "voice" or p["id"].startswith("substack/") or "~" in p["id"]
