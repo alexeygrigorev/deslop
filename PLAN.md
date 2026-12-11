@@ -122,3 +122,5 @@ The detector score alone rewards flat, transactional template text: the Ask-for-
 4. Then: lower slop score.
 Prefer local edits of flagged phrases over whole-post rewrites, so the argument and voice stay.
 5. Pre-clean the original before deslopping (Alexey, 2026-12-11: "not a fault of the model here, clean it from the originals before deslopping"): remove content-level tells that are in the source, not added by the model: platform/format framing ("Lightning Lesson on Maven"), lead-ins ("In this lesson, you'll learn:"), filler that restates logistics. Rules come from the catalog (`detect: llm-prompt` content tells) and stylint; the pre-clean must pass the same coverage gate.
+6. Posts are plain text (Alexey, 2026-12-11: "make sure we don't have markdown in posts"): no added `#` headings, bold, `*` bullets, markdown links, backticks or `>` quotes; plain `- ` lines only where the original has them. Hard gate in `deslop_gated.py`.
+7. Only units with post copy go in: DataOps units whose body is planning notes (Angle:, Source idea:, "Do not approve ...", "Teaser text not written yet") are skipped. 3 of 154 pipeline units are like that.
