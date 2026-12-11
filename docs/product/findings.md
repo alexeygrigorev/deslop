@@ -9,7 +9,7 @@ What the experiments of 2026-12-10/11 taught us. Numbers are from the stylint sl
 - It is noisy on short text. Posts under ~150 words barely move with real edits (a 120-word post: 0.986 original, 0.946 with flagged spans edited, 0.957 rewritten), and single fixes can swing 0.5+.
 - The document score is the worst 510-token chunk. In long texts several chunks sit near 1.0, so one fix never moves the document score; measure per window instead.
 - No single stylint rule moves it: injecting one violation into human text changes the score no more than a neutral sentence (+0.010). Fixing rules in AI text helps only for dash parentheticals (0.052), meta framing (0.031) and label colons (0.014). stylint rules and the detector catch different things.
-- Alexey's English voice-note transcripts score 0.006-0.024, the lowest of anything measured. His published Substack posts score a median 0.67 (edited AI drafts).
+- Alexey's English voice-note transcripts score 0.006-0.024, the lowest of anything measured, but they are speech, not written prose, so they are not a voice target (Alexey, 2026-12-11). His published Substack posts score a median 0.67 (edited AI drafts).
 
 ## About rewriting models
 

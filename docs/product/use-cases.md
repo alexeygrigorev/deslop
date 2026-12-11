@@ -12,7 +12,7 @@ Unslop's place: a check inside that flow, before approval.
 - `unslop` service on pgx2 (LAN and tailnet only) with a small CLI for the agents: `unslop check FILE` returns flagged phrases with checked fixes; `unslop fix FILE` applies only fixes that pass all gates (meaning and facts kept, fluent, no markdown, not cosmetic) and leaves good text alone.
 - The posting skills (social-content-studio, datatalks-event-promotion) call it before a unit is approved, in place of the bare slop score.
 - Prevention: the tells catalog (`catalog/tells.yaml`, incl. ideas from humanizer in our own words) goes into the writing prompts.
-- Source material: drafting from Alexey's own words (voice notes, transcripts) gives the most natural posts; his English voice transcripts score 0.006-0.024. Light edits beat rewrites in the blind test.
+- Source material: Alexey's notes and transcripts say what to write. The voice target is his own written prose from before AI drafting (pre-2023 blog posts, early DTC posts), not transcripts: transcripts are speech and score low for that reason (Alexey, 2026-12-11). Light edits beat rewrites in the blind test.
 
 ## 2. Substack content
 
@@ -40,7 +40,7 @@ The slop score below 0.2 is a proxy, not the goal. It can be lowered by flat, tr
 ## The solution can be a combination (Alexey, 2026-12-11)
 
 "If our solution at the end is a combination of multiple things it's fine as long as it solves my problem." Aim for the cheapest combination that gets posts approved without rewriting:
-1. Source: draft from Alexey's own words (notes, voice transcripts).
+1. Source: Alexey's notes and transcripts for content; his pre-2023 written prose for voice.
 2. Prevention: writing prompts carry the catalog rules (incl. ideas from humanizer, in our own words).
 3. Check: stylint rules + highlighter flag what slipped through; fixes only where they pass the meaning and fluency gates.
 4. Review: Alexey approves or marks; marks feed the rules and the checker.
