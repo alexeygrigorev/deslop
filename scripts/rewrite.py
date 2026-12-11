@@ -6,6 +6,7 @@ Usage: python rewrite.py --url http://localhost:8001/v1 --model qwen35-9b \
 import argparse
 import json
 import statistics
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -30,8 +31,15 @@ def call(url, model, text, temperature, extra):
     req = urllib.request.Request(
         url + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(req, timeout=600) as r:
-        return json.load(r)["choices"][0]["message"]["content"].strip()
+    # a shared, overloaded server can time out; one slow request must not kill a long run
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=900) as r:
+                return json.load(r)["choices"][0]["message"]["content"].strip()
+        except Exception as e:
+            print(f"request failed (attempt {attempt + 1}): {e}", flush=True)
+            time.sleep(10 * (attempt + 1))
+    return ""
 
 
 def main():
@@ -50,11 +58,18 @@ def main():
 
     rows = read_jsonl(args.inputs)
     jobs = [(r, i) for r in rows for i in range(args.n)]
+    # generate in batches and save after each, so a crash keeps the finished part
+    outs, part = [], args.out + ".partial"
     with ThreadPoolExecutor(args.workers) as ex:
-        outs = list(ex.map(lambda j: call(args.url, args.model, j[0]["text"], args.temperature, extra), jobs))
+        for b in range(0, len(jobs), 500):
+            batch = jobs[b:b + 500]
+            outs += list(ex.map(lambda j: call(args.url, args.model, j[0]["text"], args.temperature, extra), batch))
+            write_jsonl(part, [{"id": r["id"], "sample": i, "output": o} for (r, i), o in zip(jobs, outs)])
 
     results = []
     for (r, i), out in zip(jobs, outs):
+        if not out:
+            continue
         results.append({"id": r["id"], "source": r.get("source", ""), "sample": i, "input_slop": r.get("input_slop"), "input": r["text"],
                         "output": out, "slop": None if args.no_score else slop_score(out),
                         "len_ratio": round(len(out.split()) / max(1, len(r["text"].split())), 2)})

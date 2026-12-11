@@ -131,6 +131,10 @@ class Units:
         def add(toks, gran, off, sid, dels=None, term=None, min_words=2):
             if nwords(toks) < min_words:
                 return
+            # no dangling modifier: the last token must not modify a word after the unit ("a free" of "a free, 4-month course")
+            last = toks[-1]
+            if last.dep_ in ("amod", "compound", "det", "nummod", "poss", "nmod") and last.head.i > last.i                     and last.head.i > toks[-1].i:
+                return
             s = off + toks[0].idx
             e = off + toks[-1].idx + len(toks[-1].text)
             if term is not None:
@@ -138,6 +142,10 @@ class Units:
             if any(a < e and s < b for a, b in urls) or "\n" in text[s:e]:
                 return
             if gran != "sentence" and re.search(r"[:;]\s|\s[—–-]\s|[.!?]\s", text[s:e]):
+                return
+            # whole words only: no unit starts or ends inside a word, a hyphenated word or a name like DataTalks.Club
+            if (s > 0 and (text[s - 1].isalnum() or text[s - 1] in "-_./'")) or                     (e < len(text) and (text[e].isalnum() or text[e] in "-_/'" or
+                                        (text[e] == "." and e + 1 < len(text) and text[e + 1].isalnum()))):
                 return
             key = (s, e)
             if key in units and GRAN.index(units[key]["granularity"]) <= GRAN.index(gran):
@@ -168,7 +176,8 @@ class Units:
                 # clauses split at punctuation and conjunctions
                 segs, cur, seps = [], [], []
                 for t in bt:
-                    if t.text in CLAUSE_PUNCT or t.pos_ in ("CCONJ", "SCONJ"):
+                    hyphen = t.text in "-–" and not (t.whitespace_ and t.i > 0 and doc[t.i - 1].whitespace_)
+                    if (t.text in CLAUSE_PUNCT and not hyphen) or t.pos_ in ("CCONJ", "SCONJ"):
                         if cur:
                             segs.append((cur, seps))
                         cur, seps = [], [t]
@@ -296,9 +305,9 @@ def clean_fix(u, raw, text, sents):
         if len(r) > 1 and r.startswith(q) and r.endswith(q if q != "“" else "”"):
             r = r[1:-1].strip()
     r = r.replace(" — ", ", ").replace("—", ", ").replace(" – ", ", ")
-    if not r or r == u["text"]:
-        return None
     orig = u["text"]
+    if not r or words_of(r) == words_of(orig):
+        return None
     if orig[-1] not in ".!?" and r[-1] in ".!?" and not r.endswith("..."):
         r = r[:-1].rstrip()
     if not r:

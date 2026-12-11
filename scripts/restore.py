@@ -10,6 +10,7 @@ Usage (inside deslop-slopgpu with --network=host):
 import argparse
 import json
 import re
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -56,8 +57,14 @@ def chat(url, model, prompt, temperature=0.7):
     body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": temperature,
             "max_tokens": 2048, "min_p": 0.05, "chat_template_kwargs": {"enable_thinking": False}}
     req = urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=600) as r:
-        return json.load(r)["choices"][0]["message"]["content"].strip()
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=900) as r:
+                return json.load(r)["choices"][0]["message"]["content"].strip()
+        except Exception as e:
+            print(f"repair request failed (attempt {attempt + 1}): {e}", flush=True)
+            time.sleep(10 * (attempt + 1))
+    return ""
 
 
 def is_prose(par):
@@ -83,7 +90,7 @@ def paragraph_mode(orig, scorer, args):
         par = pars[i]
         masked, urls = mask_urls(par)
         with ThreadPoolExecutor(args.n) as ex:
-            cands = list(ex.map(lambda _: call(args.url, args.model, masked, 0.8, {"min_p": 0.05}), range(args.n)))
+            cands = [x for x in ex.map(lambda _: call(args.url, args.model, masked, 0.8, {"min_p": 0.05}), range(args.n)) if x]
         fp = facts(par)
         good = []
         for c in cands:
@@ -124,6 +131,7 @@ def main():
             out.append({"id": r["id"], "title": r.get("title", ""), "orig_score": round(o, 3),
                         "final_score": round(s, 3), "final_facts": round(fact_keep(orig, final), 2),
                         "steps": steps, "original": orig, "final": final})
+            write_jsonl(args.out, out)
             print(f"{r.get('title', '')[:50]:50s} {o:.2f} -> {s:.2f} "
                   f"({sum('rewrite' in x for x in steps)} paragraphs rewritten of {len(steps)})", flush=True)
             continue
@@ -131,7 +139,7 @@ def main():
         with ThreadPoolExecutor(args.n) as ex:
             rews = list(ex.map(lambda _: call(args.url, args.model, masked, 0.8, {"min_p": 0.05}), range(args.n)))
         # links come back verbatim; a rewrite that drops a placeholder loses that link
-        rews = [unmask(x, urls) for x in rews]
+        rews = [unmask(x, urls) for x in rews if x] or [orig]  # failed requests come back empty
         sc = scorer.score(rews)
         fo = facts(orig)
 
@@ -148,7 +156,7 @@ def main():
             prompt = REPAIR.format(missing=", ".join(missing) or "none", invented=", ".join(invented) or "none",
                                    orig=orig, rew=rew)
             with ThreadPoolExecutor(args.n) as ex:
-                reps = list(ex.map(lambda _: chat(args.url, args.model, prompt), range(args.n)))
+                reps = [x for x in ex.map(lambda _: chat(args.url, args.model, prompt), range(args.n)) if x] or [orig]
             rs = scorer.score(reps)
             ok = [(t, s) for t, s in zip(reps, rs) if diff(t) == ([], [])]
             if ok:
@@ -159,6 +167,7 @@ def main():
                "final_score": round(best_s, 3), "final_facts": round(fact_keep(orig, best), 2),
                "original": orig, "rewrite": rew, "final": best}
         out.append(row)
+        write_jsonl(args.out, out)  # save after each post
         print(f"{row['title'][:50]:50s} {row['orig_score']:.2f} -> rewrite {row['rewrite_score']:.2f} "
               f"(facts {row['rewrite_facts']:.2f}) -> repaired {row['final_score']:.2f} (facts {row['final_facts']:.2f})",
               flush=True)
