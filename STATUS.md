@@ -2,7 +2,7 @@
 
 Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 16:20 CET.
 
-Goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
+Use cases (Alexey, 2026-12-11), which decide what gets built: 1) social media on autopilot that doesn't look like slop, 2) help with Substack content. See `docs/product/use-cases.md`. Original goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
 
 ## Results so far
 
