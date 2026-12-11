@@ -6,8 +6,10 @@ per-token prediction; word weight = mean over the word's tokens. Phrases are
 picked from word weights by scoring 2..5-word windows inside a paragraph
 (sum / len**ALPHA, ALPHA tuned on occlusion's own word heat).
 
-Head outputs 2 channels: 0 = regression on the occlusion word weight,
-1 = logit of "flag" (word in the doc's top 10% by weight).
+Head outputs 2 + C channels: 0 = regression on the word weight (occlusion heat,
+or for span labels the gain of the best span covering the word), 1 = logit of
+"flag" (word inside a reference span), 2.. = category logits (span labels with
+a rule/category tag; C = len(config["categories"]), 0 for occlusion labels).
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ class Tok:
 
 
 class Tagger(torch.nn.Module):
-    def __init__(self, model_dir: Path, train_layers: int, device, init_sd: dict | None = None):
+    def __init__(self, model_dir: Path, train_layers: int, device, init_sd: dict | None = None, n_cat: int = 0):
         super().__init__()
         from safetensors.torch import load_file
         cfg = json.loads((model_dir / "config.json").read_text())
@@ -55,10 +57,12 @@ class Tagger(torch.nn.Module):
         if train_layers:
             self.enc.norm = torch.nn.Parameter(self.enc.norm.detach().float(), requires_grad=True)
         hid = cfg["hidden_size"]
-        self.head = torch.nn.Linear(hid, 2).to(device)
-        with torch.no_grad():  # channel 0 starts as the detector's own classifier, per token
+        self.n_out = 2 + n_cat
+        self.head = torch.nn.Linear(hid, self.n_out).to(device)
+        with torch.no_grad():  # channels 0/1 start as the detector's own classifier, per token
             self.head.weight[0] = self.enc.cls_w[0]
             self.head.weight[1] = self.enc.cls_w[0]
+            self.head.weight[2:].normal_(0, 0.01)
             self.head.bias.zero_()
         if init_sd is not None:
             self.load_state_dict(init_sd, strict=False)
@@ -70,7 +74,7 @@ class Tagger(torch.nn.Module):
                 or any(k.startswith(f"enc.layers.{i}.") for i in range(self.first_trained, len(self.enc.layers)))}
 
     def forward(self, ids: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        """ids/mask B,S (BOS included) -> B,S,2 float."""
+        """ids/mask B,S (BOS included) -> B,S,n_out float."""
         e = self.enc
         B, S = ids.shape
         dev = ids.device
@@ -129,10 +133,10 @@ def pad(seqs, device):
 
 @torch.no_grad()
 def predict_words(model: Tagger, docs: list[Doc], device, bs: int = 8) -> list[torch.Tensor]:
-    """Per doc: tensor (n_words, 2) = mean token output per word (NaN-free: unseen words get 0)."""
+    """Per doc: tensor (n_words, n_out) = mean token output per word (unseen words get 0)."""
     flat = [(di, seq, tw) for di, d in enumerate(docs) for seq, tw in doc_chunks(d)]
     flat.sort(key=lambda x: len(x[1]))
-    sums = [torch.zeros(len(d.words), 2) for d in docs]
+    sums = [torch.zeros(len(d.words), model.n_out) for d in docs]
     cnts = [torch.zeros(len(d.words)) for d in docs]
     for b in batches(flat, bs):
         ids, mask = pad([x[1] for x in b], device)
@@ -178,7 +182,7 @@ def load_tagger(run_dir: Path, device):
     cfg = json.loads((run_dir / "config.json").read_text())
     md = gpu_score.resolve_model_dir()
     sd = torch.load(run_dir / "tagger.pt", map_location="cpu")
-    model = Tagger(md, cfg["train_layers"], device)
+    model = Tagger(md, cfg["train_layers"], device, n_cat=len(cfg.get("categories", [])))
     model.load_state_dict({k: v.to(model.state_dict()[k].dtype) for k, v in sd.items()}, strict=False)
     model.eval()
     return model, Tok(md), cfg

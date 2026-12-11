@@ -61,11 +61,15 @@ class TagHighlighter:
                 if w >= 0 and w not in first_tok:
                     first_tok[w] = ti
             phrases = []
+            cats = self.cfg.get("categories", [])
             for x in ph:
                 s, e = d.span_of(x["w0"], x["w1"])
+                extra = {}
+                if cats:
+                    extra["category"] = cats[int(p[x["w0"]:x["w1"] + 1, 2:].mean(0).argmax())]
                 phrases.append({"start": s, "end": e, "text": d.text[s:e], "weight": round(x["attr"], 4),
                                 "chunk": first_tok.get(x["w0"], 0) // T.gpu_score.CHUNK_TOKENS,
-                                "words": x["w1"] - x["w0"] + 1})
+                                "words": x["w1"] - x["w0"] + 1, **extra})
                 if self.sc:
                     vt.append(delete_spans(d.text, [(s, e)]))
                     vm.append((di, len(phrases) - 1))
@@ -124,7 +128,8 @@ def main():
     print("\nTop phrases (attr = tagger span score, dlogit/dscore = doc logit/score drop when deleted):")
     for i, p in enumerate(r["phrases"]):
         print(f"{i + 1:3d}. attr {p['weight']:+7.3f}  dlogit {p.get('doc_logit_delta', 0):+6.2f}  "
-              f"dscore {p.get('doc_delta', 0):+.3f}  {p['text']!r}")
+              f"dscore {p.get('doc_delta', 0):+.3f}  {p['text']!r}"
+              + (f"  [{p['category']}]" if p.get("category") else ""))
 
 
 if __name__ == "__main__":

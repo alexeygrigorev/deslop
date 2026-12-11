@@ -1,4 +1,13 @@
-"""Train the span tagger on occlusion labels (draft_pool_spans.jsonl).
+"""Train the span tagger on span labels.
+
+Label formats (per JSONL row, with "id" and "text"):
+  occlusion  row["highlight"] from highlight.py: word targets = words[].weight,
+             reference spans = phrases (top 15, by attribution).
+  spans      row["spans"] = [{"start", "end", "gain", "category"?}, ...] char
+             offsets into text (sentence/clause/phrase units, gain = score drop
+             of the verified fix, category = rule tag). Word target = max gain
+             of the spans covering it (0 elsewhere), flag = covered, category =
+             that of the max-gain span. Used automatically when a row has it.
 
 python train.py --data /deslop/data/draft_pool_spans.jsonl --out /deslop/runs/tagger-v1 \
     [--train-layers 12] [--epochs 3] [--bs 8] [--lr 3e-5]
@@ -29,12 +38,44 @@ def cap_memory(gb: float):
     torch.cuda.set_per_process_memory_fraction(min(1.0, gb * 1e9 / tot))
 
 
-def load_docs(path, tok):
+def words_in(d: Doc, s: int, e: int) -> list[int]:
+    return [i for i, (ws, we) in enumerate(d.words) if ws < e and we > s]
+
+
+def load_span_row(r, d: Doc, categories: list[str]):
+    n = len(d.words)
+    w, fl, cat = torch.zeros(n), torch.zeros(n), torch.full((n,), -1, dtype=torch.long)
+    ref = []
+    for sp in sorted(r["spans"], key=lambda x: -x.get("gain", 1.0)):
+        ws = words_in(d, sp["start"], sp["end"])
+        if not ws:
+            continue
+        g = float(sp.get("gain", 1.0))
+        ref.append(set(ws))
+        for i in ws:
+            fl[i] = 1.0
+            if cat[i] < 0 and sp.get("category") in categories:  # max-gain span wins (sorted)
+                cat[i] = categories.index(sp["category"])
+            w[i] = max(w[i].item(), g)
+    return w, fl, cat, ref
+
+
+def load_docs(path, tok, categories: list[str] | None = None):
+    """Rows (with _w, _flag, _cat, _ref = reference spans as word sets, best first) and Docs.
+    categories: fixed list (from a trained config) or None = collect from the data."""
+    raw = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+    if categories is None:
+        categories = sorted({sp["category"] for r in raw for sp in r.get("spans", []) if sp.get("category")})
+    load_docs.categories = categories
     rows, docs = [], []
     skipped = 0
-    for line in open(path, encoding="utf-8"):
-        r = json.loads(line)
+    for r in raw:
         d = Doc(r["text"], tok)
+        if "spans" in r:
+            r["_w"], r["_flag"], r["_cat"], r["_ref"] = load_span_row(r, d, categories)
+            rows.append(r)
+            docs.append(d)
+            continue
         lw = r["highlight"]["words"]
         if len(lw) != len(d.words) or any(w["start"] != s for w, (s, _) in zip(lw, d.words)):
             skipped += 1
@@ -47,6 +88,8 @@ def load_docs(path, tok):
                     fl[i] = 1.0
         r["_w"] = w
         r["_flag"] = fl
+        r["_cat"] = torch.full((len(lw),), -1, dtype=torch.long)
+        r["_ref"] = occ_word_spans(d, r["highlight"]["phrases"], k=15)
         rows.append(r)
         docs.append(d)
     print(f"docs {len(rows)}, skipped (word mismatch) {skipped}", file=sys.stderr)
@@ -60,6 +103,7 @@ def split(rows, seed, n_dev=100):
     random.Random(seed).shuffle(ids)
     n_held = len(ids) // 10
     tr = ids[:-n_held]
+    n_dev = min(n_dev, max(1, len(tr) // 10))
     return set(tr[:-n_dev]), set(tr[-n_dev:]), set(ids[-n_held:])
 
 
@@ -89,7 +133,7 @@ def tune_picker(rows, docs, weights, label):
                 ov = []
                 for r, d, w in zip(rows, docs, weights):
                     ph = T.pick_phrases(d, w[ch], 5, alpha, center)
-                    ov.append(overlap_at_k(occ_word_spans(d, r["highlight"]["phrases"]),
+                    ov.append(overlap_at_k(r["_ref"][:5],
                                            [set(range(p["w0"], p["w1"] + 1)) for p in ph]))
                 m = sum(ov) / len(ov)
                 print(f"[{label}] {ch} alpha {alpha} center {center}: overlap@5 {m:.3f}", file=sys.stderr)
@@ -104,7 +148,8 @@ def evaluate(model, rows, docs, device):
     out = {}
     for ch in ("reg", "flag"):
         rho = [spearmanr(T.word_scores(p, ch), r["_w"].tolist()).statistic for p, r in zip(preds, rows)]
-        out[f"spearman_{ch}"] = round(float(sum(rho) / len(rho)), 4)
+        rho = [x for x in rho if x == x]  # constant targets (doc without spans) give NaN
+        out[f"spearman_{ch}"] = round(float(sum(rho) / max(1, len(rho))), 4)
     model.train()
     return out, preds
 
@@ -119,6 +164,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--head-lr", type=float, default=1e-3)
     ap.add_argument("--flag-w", type=float, default=0.25, help="weight of the BCE flag loss")
+    ap.add_argument("--cat-w", type=float, default=0.25, help="weight of the category CE loss (span labels)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--mem-gb", type=float, default=10.0)
     a = ap.parse_args()
@@ -131,6 +177,7 @@ def main():
     md = T.gpu_score.resolve_model_dir()
     tok = T.Tok(md)
     rows, docs = load_docs(a.data, tok)
+    cats = load_docs.categories
     tr_ids, dev_ids, ho_ids = split(rows, a.seed)
     tr = [(r, d) for r, d in zip(rows, docs) if r["id"] in tr_ids]
     dv = [(r, d) for r, d in zip(rows, docs) if r["id"] in dev_ids]
@@ -145,10 +192,10 @@ def main():
     items = []
     for r, d in tr:
         for seq, tw in T.doc_chunks(d):
-            items.append((seq, tw, r["_w"], r["_flag"]))
+            items.append((seq, tw, r["_w"], r["_flag"], r["_cat"]))
     print(f"train chunks {len(items)}", file=sys.stderr)
 
-    model = T.Tagger(md, a.train_layers, dev)
+    model = T.Tagger(md, a.train_layers, dev, n_cat=len(cats))
     enc_params = [p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("head.")]
     opt = torch.optim.AdamW([{"params": enc_params, "lr": a.lr},
                              {"params": model.head.parameters(), "lr": a.head_lr}], weight_decay=0.01)
@@ -169,11 +216,11 @@ def main():
         tot = 0.0
         for b in T.batches(items, a.bs):
             ids, mask = T.pad([x[0] for x in b], dev)
-            o = model(ids, mask)  # B,S,2
+            o = model(ids, mask)  # B,S,n_out
             S = ids.shape[1]
-            gidx, pos, tw_, tf_ = [], [], [], []
+            gidx, pos, tw_, tf_, tc_ = [], [], [], [], []
             base = 0
-            for r_, (seq, tw, w, fl) in enumerate(b):
+            for r_, (seq, tw, w, fl, ct) in enumerate(b):
                 words = sorted({x for x in tw if x >= 0})
                 loc = {x: base + i for i, x in enumerate(words)}
                 for p, x in enumerate(tw):
@@ -182,16 +229,21 @@ def main():
                         pos.append(r_ * S + p)
                 tw_.append(w[words])
                 tf_.append(fl[words])
+                tc_.append(ct[words])
                 base += len(words)
             gidx = torch.tensor(gidx, device=dev)
             pos = torch.tensor(pos, device=dev)
-            flat = o.reshape(-1, 2)[pos]
-            sums = torch.zeros(base, 2, device=dev).index_add(0, gidx, flat)
+            no = o.shape[-1]
+            flat = o.reshape(-1, no)[pos]
+            sums = torch.zeros(base, no, device=dev).index_add(0, gidx, flat)
             cnt = torch.zeros(base, device=dev).index_add(0, gidx, torch.ones_like(gidx, dtype=torch.float32))
             wp = sums / cnt[:, None]
             yw = torch.cat(tw_).to(dev)
             yf = torch.cat(tf_).to(dev)
             loss = F.mse_loss(wp[:, 0], yw) + a.flag_w * F.binary_cross_entropy_with_logits(wp[:, 1], yf)
+            yc = torch.cat(tc_).to(dev)
+            if no > 2 and (yc >= 0).any():
+                loss = loss + a.cat_w * F.cross_entropy(wp[yc >= 0, 2:], yc[yc >= 0])
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0)
@@ -215,7 +267,8 @@ def main():
     torch.save(model.trainable_state(), out / "tagger.pt")
     cfg = {"base": f"{T.gpu_score.REPO_ID}@{T.gpu_score.REVISION}", "train_layers": a.train_layers,
            "epochs": a.epochs, "bs": a.bs, "lr": a.lr, "head_lr": a.head_lr, "flag_w": a.flag_w,
-           "flag": "word inside an occlusion phrase (top 15)", "dev_overlap5": round(acc, 4),
+           "flag": "word inside a reference span (occlusion: top 15 phrases)", "categories": cats,
+           "cat_w": a.cat_w, "labels": a.data, "dev_overlap5": round(acc, 4),
            "heat_picker_dev": {"overlap5": round(heat[0], 4), "alpha": heat[2], "center": heat[3]}, "seed": a.seed, "channel": channel, "alpha": alpha, "center": center,
            "train_docs": len(tr), "dev_docs": len(dv), "heldout_docs": len(ho), "history": hist,
            "train_seconds": round(time.time() - t0), "max_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2)}

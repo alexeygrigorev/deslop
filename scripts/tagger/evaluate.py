@@ -22,7 +22,7 @@ from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tagger_lib as T  # noqa: E402
-from train import cap_memory, load_docs, occ_word_spans, overlap_at_k  # noqa: E402
+from train import cap_memory, load_docs, overlap_at_k  # noqa: E402
 from highlight import Highlighter, delete_spans, sig  # noqa: E402
 
 
@@ -51,7 +51,7 @@ def spans_chars(d, wsets):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="/deslop/runs/tagger-v1")
-    ap.add_argument("--data", default="/deslop/data/draft_pool_spans.jsonl")
+    ap.add_argument("--data", default=None, help="labels JSONL (default: the one in config.json)")
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--speed-docs", type=int, default=10)
     ap.add_argument("--no-speed", action="store_true", help="keep the speed numbers of an earlier eval.json")
@@ -61,8 +61,9 @@ def main():
     cap_memory(a.mem_gb)
     run = Path(a.run)
     model, tok, cfg = T.load_tagger(run, dev)
+    a.data = a.data or cfg.get("labels", "/deslop/data/draft_pool_spans.jsonl")
     ho_ids = set(json.loads((run / "split.json").read_text())["heldout"])
-    rows, docs = load_docs(a.data, tok)
+    rows, docs = load_docs(a.data, tok, cfg.get("categories", []))
     pairs = [(r, d) for r, d in zip(rows, docs) if r["id"] in ho_ids]
     rows, docs = [p[0] for p in pairs], [p[1] for p in pairs]
     print(f"heldout docs {len(rows)}", file=sys.stderr)
@@ -79,7 +80,7 @@ def main():
     for p, r, d in zip(preds, rows, docs):
         ph = T.pick_phrases(d, T.word_scores(p, ch), 5, cfg["alpha"], cfg["center"])
         tw = [set(range(x["w0"], x["w1"] + 1)) for x in ph]
-        ow = occ_word_spans(d, r["highlight"]["phrases"])
+        ow = r["_ref"][:5]
         tag_ph.append(tw)
         occ_ph.append(ow)
         ov_tag.append(overlap_at_k(ow, tw))
