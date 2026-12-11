@@ -237,6 +237,7 @@ def cheap_gates(ref, cand, allow_missing=False):
 
 IDEAS = """List every idea, claim, example and piece of reasoning in this post, one short item each, in order.
 Include the argument (why something matters, what goes wrong, what the reader gets), stories and examples.
+State each item the way the post says it, not as an interpretation ("The argument is that ...").
 Leave out: event format or platform names, and repeated logistics. Date, time and links count as ONE item "logistics".
 
 POST:
@@ -568,11 +569,19 @@ POST:
 {post}"""
 
 
+QUOTE_RE = re.compile(r'"[^"\n]{12,}"|“[^”\n]{12,}”')
+
+
 def sentences(text, min_words=5):
+    """Sentence spans worth editing. Quoted text (a prompt the author shows, a title) stays verbatim."""
+    quotes = [m.span() for m in QUOTE_RE.finditer(text)]
     spans, pos = [], 0
     for line in text.split("\n"):
         for m in SENT_RE.finditer(line):
             s = m.group(0)
+            a, b = pos + m.start(), pos + m.end()
+            if any(qa < b and a < qb and (qb - qa) > 0.5 * (b - a) for qa, qb in quotes):
+                continue
             if len(s.split()) >= min_words and "[LINK" not in s and not re.search(r"https?://", s):
                 lead = len(s) - len(s.lstrip())
                 spans.append((pos + m.start() + lead, pos + m.end()))
