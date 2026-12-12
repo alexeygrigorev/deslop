@@ -56,6 +56,7 @@ How to use the SOURCE:
 - The post is written prose, not a transcript: correct written English, no phrasing that only works in speech or is translated word for word from Russian ("I can be not actively involved" is "I don't have to be actively involved").
 - A name or term that a transcript clearly garbled (mixed scripts like "Data с подкаст", words that make no sense) is not to be copied: say it generally ("my podcast") or leave it out. Never guess the real name.
 - Stay within the length of the kind. If the material doesn't fit, keep every required point of the PLAN and drop optional points and side remarks first.
+- Notes often contain requests to whoever helps him write ("write this up", "you can already start suggesting questions", "help me with"). They are addressed to you, not to his readers: leave them out. Only when the request is part of the story, say it as his own next step in first person ("Next I want to put together a list of questions").
 """
 
 # Distilled from the pre-2023 examples (DTC blog, course READMEs, his StackExchange answers). Our own wording.
@@ -74,7 +75,7 @@ VOICE_GUIDE = """How Alexey writes (study the examples, they are prose he wrote 
 
 """ + commas.COMMA_STYLE
 
-PLAN = """You plan a short post for Alexey Grigorev from his own material (notes or a voice transcript, possibly in Russian). List the points the post has to make, in the order a reader needs them. Each point is one short line in English and keeps its specifics: the concrete step, tool, name, number or example from the SOURCE. Take only what the SOURCE says, and write names, products and numbers exactly as the SOURCE has them (do not expand or correct a name); leave out side remarks, false starts and things he says he is unsure about unless they matter to the point. Usually 3-7 points.
+PLAN = """You plan a short post for Alexey Grigorev from his own material (notes or a voice transcript, possibly in Russian). List the points the post has to make, in the order a reader needs them. Each point is one short line in English and keeps its specifics: the concrete step, tool, name, number or example from the SOURCE. Take only what the SOURCE says, and write names, products and numbers exactly as the SOURCE has them (do not expand or correct a name); leave out side remarks, false starts and things he says he is unsure about unless they matter to the point. Leave out instructions and requests addressed to the assistant or collaborator who helps him write ("write this", "you can start suggesting...", "help me with..."); if one is part of the story, make it his own next step in first person. Usually 3-7 points.
 Mark a point optional when the post can do without it: a side detail, or a point that rests on a name or term a voice transcript garbled (mixed scripts like "Data с подкаст", a word that makes no sense in context). Never require a garbled name: write the point in general words ("my podcast") so the post can make it without the name.
 Answer with JSON only, no code fence: {"points": [{"point": "...", "optional": false}]}"""
 
@@ -214,11 +215,19 @@ COVERAGE_MANY = """You check several drafts of one post against the plan of poin
 Answer with JSON only, no code fence: {"drafts": [{"id": <draft id>, "lost": ["<point>"], "invented": ["<claim>"]}]}"""
 
 
-def coverage_lost(points: list[str], before: str, after: str, model: str | None) -> list[str]:
+def coverage_lost(points: list[str], before: str, after: str, model: str | None,
+                  removed: list[str] | None = None) -> list[str]:
+    """removed: claims an edit had to take out (unsupported by the SOURCE, or addressed to the assistant). A key point
+    lost only because one of them went doesn't count: the plan itself can carry an invented framing (write-v5
+    jobs-agent: "a simpler version"), and the repair was undone because it "lost" that point."""
     if not points or before == after:
         return []
     user = ("Key points:\n" + "\n".join(f"- {p}" for p in points) + f"\n\nEarlier version:\n<<<\n{before}\n>>>"
             f"\n\nEdited post:\n<<<\n{after}\n>>>")
+    if removed:
+        user += ("\n\nThe edit had to remove or correct these claims, because the SOURCE doesn't support them or they "
+                 "are addressed to the assistant rather than the reader. A point that is lost or changed only because "
+                 "one of these went is NOT lost, do not list it:\n" + "\n".join(f"- {c}" for c in removed))
     data, _ = _ask(COVERAGE, user, model)
     return [str(x) for x in data.get("lost", [])]
 
@@ -235,6 +244,30 @@ def coverage_many(points: list[str], source: str, drafts: dict[int, str], model:
         except (TypeError, ValueError):
             continue
     return out, cl
+
+
+META = """You check a post Alexey Grigorev wrote for his readers from his notes. Notes dictated to an assistant often contain lines addressed to that assistant or collaborator, not to the readers: instructions and requests such as "write this up", "you can already start suggesting what questions to ask", "help me with...", "let's put together a list", "make a post about it". Find every sentence of the post that is such a line: it asks the person writing or helping with the post to do something, or it switches to a "you" who is clearly the helper and not the reader. Ordinary second person addressed to the reader ("you can set it up", "if you have a problem") is fine, and so is the author's own plan in first person ("next I want to put together a list").
+Answer with JSON only, no code fence: {"lines": [{"sentence": "<the words from the post>", "why": "<who it addresses and what it asks>"}]}"""
+
+
+def assistant_lines(text: str, model: str | None) -> tuple[list[dict], float]:
+    """Sentences addressed to the assistant who helps write the post, not to the reader (write-v5 problem-framework
+    shipped "You can already start suggesting what kind of questions we can ask"). One Claude call."""
+    data, cl = _ask(META, f"Post:\n<<<\n{text.strip()}\n>>>", model)
+    out = [{"claim": str(x.get("sentence", "")),
+            "why": "addressed to the assistant, not the reader: " + str(x.get("why", ""))}
+           for x in data.get("lines", []) if isinstance(x, dict) and x.get("sentence")]
+    return out, cl.get("cost") or 0.0
+
+
+def fact_flags(source: str, text: str, model: str | None) -> tuple[list[dict], float]:
+    """The claim check of a post: claims the SOURCE doesn't support plus lines addressed to the assistant, as one
+    list of {claim, why} (two Claude calls in parallel)."""
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        fc = ex.submit(fx.unsupported_claims, source, text, model)
+        fm = ex.submit(assistant_lines, text, model)
+        (claims, c1), (meta, c2) = fc.result(), fm.result()
+    return claims + meta, c1 + c2
 
 
 def plan_lines(points: list[dict]) -> str:
@@ -282,7 +315,7 @@ def _one_draft(system, user, source, kind, allow_lists, model, angle=None, brief
     return {"post": post, "gates": gates, "tries": tries, "cost": sum(cost), "sec": sum(sec)}
 
 
-REPAIR = """You edit a post by Alexey Grigorev so that it says nothing its SOURCE doesn't support. You get the post and the claims a fact checker found unsupported. For each claim, change the fewest words: cut the added detail, or say only what the SOURCE says. Keep everything else exactly as it is, including the wording, the voice and every other point. No markdown, no dashes as punctuation, no semicolons.
+REPAIR = """You edit a post by Alexey Grigorev so that it says nothing its SOURCE doesn't support. You get the post and the claims a fact checker found unsupported. For each claim, change the fewest words: cut the added detail, or say only what the SOURCE says. A sentence addressed to the assistant rather than the reader (a request from the notes like "you can start suggesting...") goes, or becomes his own next step in first person when the story needs it. Keep everything else exactly as it is, including the wording, the voice and every other point. No markdown, no dashes as punctuation, no semicolons.
 Answer with JSON only, no code fence: {"post": "<the edited post>"}"""
 
 
@@ -293,20 +326,52 @@ def repair_claims(post: str, claims: list[dict], source: str, model: str | None)
     return chk.normalize(str(data.get("post", "")) or post), cl.get("cost") or 0.0
 
 
-def repair_final(post: str, claims: list[dict], source: str, accept, model: str | None) -> tuple[str, list, dict]:
-    """The final post still says something the source doesn't: one minimal repair edit, kept only when the claim
-    judge then finds fewer unsupported claims and the edit passes accept (draft gates, required points). Facts come
-    before the score here, so there is no score guard; the change is a few words."""
-    new, c1 = repair_claims(post, claims, source, model)
-    new = fx.grammar_pass(fx.house_style_pass(new, model)["text"], model, source)["text"] if new != post else new
-    if new == post:
-        return post, claims, {"cost": c1, "why": "no change"}
-    left, c2 = fx.unsupported_claims(source, new, model)
-    why = None if len(left) < len(claims) else "claims not fewer"
-    why = why or accept(post, new)
-    info = {"cost": c1 + c2, "before": post, "claims_before": claims, "claims_after": left, "why": why,
-            "words_changed": round(fx.words_changed(post, new), 1)}
-    return (post, claims, info) if why else (new, left, info)
+REPAIR_TRIES = 3
+
+
+def clean_final(post: str, flags: list[dict], source: str, accept, model: str | None, fallbacks: list[tuple[str, str]],
+                log=print) -> tuple[str, list, dict]:
+    """Never ship a post with flagged claims (write-v5 shipped 2 in jobs-agent and 1 in price-complaints).
+    Up to REPAIR_TRIES minimal repair edits, each followed by house style + grammar and a new check (fact_flags:
+    unsupported claims and lines addressed to the assistant). An edit is kept when it passes accept (draft gates,
+    required points, where a point lost only because a flagged claim went doesn't count), even if the checker then
+    finds something new: that goes into the next edit. If flags remain, the post falls back to the first of
+    `fallbacks` ([(name, text)], latest first) that the checker finds clean. Facts come before the score here."""
+    info = {"steps": [], "cost": 0.0, "fallback": None, "unfixed": False, "before": post, "flags_before": flags}
+    cur = post
+    for i in range(REPAIR_TRIES):
+        if not flags:
+            break
+        new, c1 = repair_claims(cur, flags, source, model)
+        info["cost"] += c1
+        if new != cur:
+            n = fx.normalize_passes(new, model, source)
+            new = chk.normalize(n["text"])
+            info["cost"] += n["cost"]
+        if new == cur:
+            info["steps"].append({"try": i + 1, "why": "no change"})
+            continue
+        why = accept(cur, new, removed=[c["claim"] for c in flags])
+        left, c2 = fact_flags(source, new, model)
+        info["cost"] += c2
+        info["steps"].append({"try": i + 1, "flags": flags, "flags_after": left, "rejected": why,
+                              "words_changed": round(fx.words_changed(cur, new), 1)})
+        log(f"claim repair {i + 1}: {len(flags)} flagged -> {len(left)}" + (f", rejected: {why}" if why else ""))
+        if not why:
+            cur, flags = new, left
+    if flags:
+        for name, text in fallbacks:
+            if not text or text == cur:
+                continue
+            fl, c3 = fact_flags(source, text, model)
+            info["cost"] += c3
+            log(f"fallback {name}: {len(fl)} flagged")
+            if not fl:
+                info["fallback"] = name
+                return text, [], info
+        info["unfixed"] = True
+        log(f"FAILURE: {len(flags)} flagged claims left and no clean fallback")
+    return cur, flags, info
 
 
 NC_TOL = 0.05  # how much worse than the best comma-stripped score a draft may be and still win on its raw score
@@ -338,7 +403,7 @@ def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k:
         cost.append(n["cost"])
     with ThreadPoolExecutor(max_workers=k + 1) as ex:
         fcov = ex.submit(coverage_many, required(points), source, {c["id"]: c["post"] for c in cands}, model)
-        fcl = [ex.submit(fx.unsupported_claims, source, c["post"], model) for c in cands]
+        fcl = [ex.submit(fact_flags, source, c["post"], model) for c in cands]
         cov, cl = fcov.result()
         claims = [f.result() for f in fcl]
     cost.append(cl.get("cost") or 0.0)
@@ -377,7 +442,7 @@ def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k:
             n = fx.normalize_passes(post, model, source)
             post = chk.normalize(n["text"])
             cost.append(n["cost"])
-        left, rc2 = fx.unsupported_claims(source, post, model)
+        left, rc2 = fact_flags(source, post, model)
         cost.append(rc2)
         gates = draft_gates(post, source, kind, allow_lists, brief)
         log(f"repaired draft {win['id']}: {len(bad)} unsupported claims -> {len(left)}, gates {gates}")
@@ -500,37 +565,43 @@ def write(source: str, kind: str = "linkedin", brief: str | None = None, model: 
         post = pp["text"]
     allow = bd["allow_lists"]
 
-    def accept(before, after):
+    def accept(before, after, removed=None):
         new_gates = [g for g in draft_gates(after, source, kind, allow, brief)
                      if g not in draft_gates(before, source, kind, allow, brief)]
         if new_gates:
             return "draft gates: " + "; ".join(new_gates)
-        lost = coverage_lost(required(points), before, after, model)
+        lost = coverage_lost(required(points), before, after, model, removed)
         return ("lost key points: " + "; ".join(lost)) if lost else None
 
     lp = fx.loop(post, model, rounds, check_opts, accept=accept, log=log, source=source)
     cost.append(lp["cost"])
     claude_sec.append(lp["sec"])
     post, report, history, fixes = lp["text"], lp["report"], lp["rounds"], lp["fixes"]
-    final_claims, c_cost = fx.unsupported_claims(source, post, model)
+    # final check: unsupported claims + lines addressed to the assistant; never shipped flagged (clean_final)
+    final_claims, c_cost = fact_flags(source, post, model)
     cost.append(c_cost)
     final_repair = None
     if final_claims:
-        log(f"final post: unsupported claims {[c['claim'] for c in final_claims]}")
-        new, left, info = repair_final(post, final_claims, source, accept, model)
+        log(f"final post flagged: {[c['claim'] for c in final_claims]}")
+        checked = pp.get("text") or draft
+        fallbacks = ([("draft", checked)] if not win.get("claims") else []) + [
+            (f"draft {c['id']}", c["post"]) for c in sorted(bd["candidates"], key=lambda c: c["score"])
+            if c["ok"] and c["id"] != win["id"]]
+        new, left, info = clean_final(post, final_claims, source, accept, model, fallbacks, log=log)
         cost.append(info["cost"])
         final_repair = info
         if new != post:
-            log(f"final repair: {len(final_claims)} -> {len(left)} unsupported claims")
             post, final_claims = new, left
             report = chk.analyze(post, **check_opts)
-            history.append({"round": "claim repair", "score": report["score"], "flagged": len(report["flagged"]),
+            history.append({"round": "claim repair" if not info["fallback"] else f"fallback: {info['fallback']}",
+                            "score": report["score"], "flagged": len(report["flagged"]),
                             "saturated": report.get("saturated", []), "highlights": fx.highlights(report)})
         else:
-            log(f"final repair rejected: {info.get('why')}")
+            final_claims = left
     score_draft = history[0]["score"]  # the detector score of the draft as checked in round 0
     final_guard = lp.get("guard")
-    if report["score"] > score_draft and post != draft:
+    # the score guard goes back to the draft only when the draft itself is clean (facts before the score)
+    if report["score"] > score_draft and post != draft and not win.get("claims"):
         log(f"score guard: final {report['score']:.3f} > draft {score_draft:.3f}; the final is the draft")
         final_guard = {"reverted": post, "score": report["score"], "base_score": score_draft}
         post, final_claims = pp.get("text") or draft, win.get("claims", [])
@@ -578,8 +649,12 @@ def summary(r: dict) -> str:
     L.append(f"commas per 100 words: draft {r['commas_per_100w']['draft']}, final {r['commas_per_100w']['final']}")
     if r.get("draft_gates_final"):
         L.append(f"WARNING: final post fails draft gates: {'; '.join(r['draft_gates_final'])}")
+    fr = r.get("final_repair") or {}
+    if fr.get("steps") or fr.get("fallback"):
+        L.append(f"final claim check: {len(fr.get('flags_before', []))} flagged, {len(fr.get('steps', []))} repair edits"
+                 + (f", fell back to {fr['fallback']}" if fr.get("fallback") else ""))
     if r.get("unsupported_claims"):
-        L.append("WARNING: claims the source doesn't support: " + "; ".join(c["claim"] for c in r["unsupported_claims"]))
+        L.append("ERROR: shipped with flagged claims (no repair or clean fallback worked): " + "; ".join(c["claim"] for c in r["unsupported_claims"]))
     if r["unsupported_facts"]:
         L.append(f"WARNING: facts not in the source: {', '.join(r['unsupported_facts'])}")
     if r.get("paragraph_pass"):
@@ -620,6 +695,7 @@ def review_row(r: dict, rid: str, title: str) -> dict:
                      "commas_per_100w": r.get("commas_per_100w"),
                      "comma_issues": r.get("comma_issues"), "score_guard": r.get("score_guard"),
                      "invented": r["unsupported_facts"], "unsupported_claims": r.get("unsupported_claims", []),
+                     "final_repair": {k: (r.get("final_repair") or {}).get(k) for k in ("flags_before", "steps", "fallback", "unfixed")},
                      "key_points": r["key_points"], "chars": r.get("chars"),
                      "words_changed_draft_final": r.get("words_changed_draft_final"),
                      "picked": r.get("picked"), "drafts": [{k: c.get(k) for k in ("id", "angle", "score", "score_nc", "ok", "gates", "lost", "invented", "claims")}
