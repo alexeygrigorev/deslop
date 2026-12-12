@@ -78,3 +78,7 @@ Alexey on saas-slido: "it was an article and it turned it into a social media po
 ## 2026-12-12: blind judge, unslop rewrite v1 vs Claude + humanizer (20 texts: 4 articles, 16 posts)
 
 Overall humanizer 19, unslop 1; natural humanizer 18; info unslop 9, humanizer 2, tie 9; information items lost: unslop 4, humanizer 28. Humanizer reads like a person but drops facts and qualifiers ("pragmatic beats dogmatic", "context switching is the real bottleneck", "gradually", "critically lacking"). unslop keeps information but is too timid: it rewrites only detector-flagged paragraphs, so unflagged ones keep emoji bullets, bold headers, em dashes, "Here's what I learned", rhetorical Q&A (90 of 322 prose paragraphs untouched). Target: humanizer-level naturalness with unslop's information gate.
+
+## 2026-12-12: blind judge, unslop rewrite v2 vs Claude + humanizer (same 20 texts)
+
+Overall humanizer 11, unslop 7, tie 2 (v1: 19-1); info unslop 11, tie 8, humanizer 1; lost items unslop 4, humanizer 28; natural humanizer 13, tie 7, unslop 0. v2 removes formatting tells and keeps the facts, but stays "stiff and close to the original" in many paragraphs. Next: rewrite boldly first, then restore lost information (free rewrite -> info diff -> minimal repair that re-inserts what was lost and removes additions).
