@@ -98,3 +98,7 @@ The span fixer's results (pipeline posts 0.607 -> 0.122; long-text and gated num
 ## Current best combination (2026-12-11 17:40)
 
 Highlighter flags sentences (detector + span search), Claude writes fixes for the flagged ones using catalog/tells.yaml and Alexey's voice rules, deterministic gates check facts/filler/markdown. Blind judge vs Claude + humanizer on 15 pipeline posts: 8 wins, 1 loss, 6 ties (v3 local fixer 2-11-2, v4 0-4-11). Local 9B rewriter is not the fix writer. Files: data_local/compare_v5. Next: Alexey reviews; then the `unslop` CLI (check = highlights, fix = Claude fixes under gates) for the posting agents.
+
+## Current state (2026-12-12 14:45)
+
+`unslop write` v5 is the default: v3 pipeline (claim check, grammar pass, length limits, house style) + light commas like Alexey's pre-2023 writing (decided 2026-12-12) + no assistant-directed lines + never ships flagged claims. 10 real sources: 5/10 under 0.2, median ~0.2; blind judge: quality about equal to v3, 9-10/10 publishable. Review set `unslop-write-v5`. Detector reacts mostly to commas (docs/product/findings.md). Trained models (SFT voice v1, r6) not adopted: gains came from comma deletion. Next: more sources (DataOps pipeline units) to measure at scale; wire `unslop write`/`check` into the posting agents.
