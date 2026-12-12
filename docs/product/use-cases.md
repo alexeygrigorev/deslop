@@ -53,3 +53,7 @@ A custom model is used only where it beats Claude + humanizer on a blind test or
 ## House style is enforced, not only AI tells (Alexey, 2026-12-11)
 
 "Yes they fire on human prose but I don't want to have them in my writing." The Simple Wikipedia calibration only decides what is labelled an AI tell. House-style rules (no em/en dashes or double hyphens, no semicolons, use contractions) are enforced on every unslop output regardless.
+
+## Comma style (decided 2026-12-12; Alexey: "you decide")
+
+Light commas, like Alexey's pre-2023 writing: keep commas where leaving them out confuses the reader or breaks grammar (lists, long joined clauses, non-restrictive clauses, long introductory clauses); drop optional ones after short openers ("Sometimes", "Currently", "So"). No comma splices. The detector reacts mostly to commas (findings.md), so this is also what brings clean drafts under 0.2 without breaking grammar.
