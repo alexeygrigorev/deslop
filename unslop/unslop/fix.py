@@ -8,6 +8,7 @@ raises the score is dropped (worst first, until the score is not higher than bef
 """
 from __future__ import annotations
 
+import random
 import json
 import os
 import re
@@ -102,13 +103,16 @@ def run_claude(system: str, user: str, model: str | None = None, timeout: int = 
 
 
 def run_claude_json(system: str, user: str, model: str | None = None, timeout: int = 600) -> dict:
-    """run_claude_json_once, retried once when the answer isn't parseable JSON (seen on write-v4 rule-of-100)."""
-    try:
-        return run_claude_json_once(system, user, model, timeout)
-    except RuntimeError as ex:
-        if "could not parse" not in str(ex):
-            raise
-        return run_claude_json_once(system, user, model, timeout)
+    """run_claude_json_once, retried when the answer isn't parseable JSON (seen on write-v4 rule-of-100) or when
+    concurrent `claude -p` runs corrupted ~/.claude.json (the CLI restores it from a backup; seen on the scale run)."""
+    for attempt in range(4):
+        try:
+            return run_claude_json_once(system, user, model, timeout)
+        except RuntimeError as ex:
+            msg = str(ex)
+            if attempt == 3 or not ("could not parse" in msg or "is corrupted" in msg):
+                raise
+            time.sleep(2 + 3 * attempt + random.random() * 3)
 
 
 def run_claude_json_once(system: str, user: str, model: str | None = None, timeout: int = 600) -> dict:
