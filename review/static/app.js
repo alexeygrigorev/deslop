@@ -45,7 +45,7 @@ function hlRanges(text, words) {
 function spanRanges(words) {
   const w = (words || []).filter(([s, e, g]) => e > s && g > 0);
   const max = Math.max(0.0001, ...w.map(v => v[2]));
-  return w.map(([s, e, g]) => ({ s, e, a: Math.min(0.75, 0.18 + 0.57 * g / max) }));
+  return w.map(([s, e, g]) => ({ s, e, a: Math.min(0.75, 0.35 + 0.4 * g / max) }));  // every flag clearly visible
 }
 
 /* ---------- word diff (LCS over word and space tokens) ---------- */
@@ -115,7 +115,7 @@ function renderSlice(text, lo, hi, L) {
 function layers(doc) {
   // per version: highlight ranges, span-like comments, diff marks, pending selection
   const vs = doc.versions, out = {};
-  for (const v of vs) out[v.name] = { hl: S.ui.hl ? (v.hl === "spans" ? spanRanges(v.words) : hlRanges(v.text, v.words)) : [], cm: [], ins: [], gone: [], dels: [], pending: null };
+  for (const v of vs) out[v.name] = { hl: S.ui.hl ? (v.hl === "tokens" ? hlRanges(v.text, v.words) : spanRanges(v.words)) : [], cm: [], ins: [], gone: [], dels: [], pending: null };
   if (S.ui.cm) for (const c of docComments()) if (c.start != null && out[c.version] && c.target === "span") out[c.version].cm.push(c);
   if (S.ui.diff && vs.length >= 2) {
     const [a, b] = vs;
