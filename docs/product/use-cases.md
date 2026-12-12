@@ -1,5 +1,8 @@
 # Use cases (Alexey, 2026-12-11)
 
+**Core requirement (Alexey, 2026-12-12):** "I want a model that turns a paragraph of AI slop into normal text without losing information there." The main tool is a paragraph rewriter: same content, same information, normal human prose out. It does not turn articles into posts or change the format. `unslop write` (notes to post) is secondary.
+
+
 "My goal is to have something that solves my problem: 1) social media on autopilot that doesn't look like absolute slop, 2) helping me with content on Substack."
 
 The Unslop landing page (standalone, not part of alexeygrigorev.com) is a side test of outside interest; these two use cases decide what gets built.

@@ -70,3 +70,7 @@ Overall v3 5, v5 4, tie 1; publishable v3 10/10, v5 9/10. Quality about equal, w
 ## 2026-12-12: blind judge, current agent posts vs unslop write v5 (20 DataOps promo units)
 
 unslop 17, current 3; natural: unslop 15, current 3, tie 2; publishable: unslop 20/20, current 5/20. Current posts lost on template hooks ("kickstart your journey", "Here's what happened"), "3 things" listicles, Date/Time/Format blocks, bullet lists, invented details, typos copied from sources. unslop lost 3 where it dropped specifics (tool count, savings, certifier names) or kept a dated list. Detector barely moved (median 0.684 -> 0.643): for announcements the score is a weak proxy for quality. Caveat: the judge is Claude and unslop drafts with Claude.
+
+## 2026-12-12: unslop-scale-v5 is the wrong task
+
+Alexey on saas-slido: "it was an article and it turned it into a social media post. not at all what I wanted. I want a model that turns a paragraph of AI slop into normal text without losing information there." The scale test ran `unslop write` (source -> new post) on article sources; the judge compared post formats, not deslopping. Lesson: the product is paragraph in -> same paragraph, normal prose, all information kept. Evaluate on that.
