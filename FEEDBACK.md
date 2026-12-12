@@ -66,3 +66,7 @@ Overall: deslop v5 8, humanizer 1, tie 6 (meaning: tie 12, humanizer 2, deslop 1
 ## 2026-12-12: blind judge, unslop write v5 (light commas) vs v3 (10 posts, from source notes)
 
 Overall v3 5, v5 4, tie 1; publishable v3 10/10, v5 9/10. Quality about equal, while v5 gets 5/10 under 0.2 (v3 2/10). v5 failures: problem-framework kept a line addressed to the assistant from the notes ("You can already start suggesting...", not publishable); jobs-agent invented a "simpler version" framing (the fact checker flagged it, nothing removed it). Fixes in progress: drop assistant-directed meta lines; never ship a final with flagged claims.
+
+## 2026-12-12: blind judge, current agent posts vs unslop write v5 (20 DataOps promo units)
+
+unslop 17, current 3; natural: unslop 15, current 3, tie 2; publishable: unslop 20/20, current 5/20. Current posts lost on template hooks ("kickstart your journey", "Here's what happened"), "3 things" listicles, Date/Time/Format blocks, bullet lists, invented details, typos copied from sources. unslop lost 3 where it dropped specifics (tool count, savings, certifier names) or kept a dated list. Detector barely moved (median 0.684 -> 0.643): for announcements the score is a weak proxy for quality. Caveat: the judge is Claude and unslop drafts with Claude.
