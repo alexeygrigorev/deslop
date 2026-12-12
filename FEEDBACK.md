@@ -74,3 +74,7 @@ unslop 17, current 3; natural: unslop 15, current 3, tie 2; publishable: unslop 
 ## 2026-12-12: unslop-scale-v5 is the wrong task
 
 Alexey on saas-slido: "it was an article and it turned it into a social media post. not at all what I wanted. I want a model that turns a paragraph of AI slop into normal text without losing information there." The scale test ran `unslop write` (source -> new post) on article sources; the judge compared post formats, not deslopping. Lesson: the product is paragraph in -> same paragraph, normal prose, all information kept. Evaluate on that.
+
+## 2026-12-12: blind judge, unslop rewrite v1 vs Claude + humanizer (20 texts: 4 articles, 16 posts)
+
+Overall humanizer 19, unslop 1; natural humanizer 18; info unslop 9, humanizer 2, tie 9; information items lost: unslop 4, humanizer 28. Humanizer reads like a person but drops facts and qualifiers ("pragmatic beats dogmatic", "context switching is the real bottleneck", "gradually", "critically lacking"). unslop keeps information but is too timid: it rewrites only detector-flagged paragraphs, so unflagged ones keep emoji bullets, bold headers, em dashes, "Here's what I learned", rhetorical Q&A (90 of 322 prose paragraphs untouched). Target: humanizer-level naturalness with unslop's information gate.
