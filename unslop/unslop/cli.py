@@ -10,6 +10,7 @@ from pathlib import Path
 from . import check as chk
 from . import REPO
 from . import fix as fx
+from . import rewrite as rw
 from . import write as wr
 from .remote import RemoteError
 
@@ -29,7 +30,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, hlp in (("check", "score the text and list flagged sentences"),
                       ("fix", "Claude rewrites flagged sentences; gated fixes are applied"),
-                      ("write", "draft a post from Alexey's own material, then check/fix rounds")):
+                      ("write", "draft a post from Alexey's own material, then check/fix rounds"),
+                      ("rewrite", "rewrite each AI-sounding paragraph as normal prose, keeping all its information")):
         p = sub.add_parser(name, help=hlp)
         p.add_argument("file", help="text or markdown file, '-' for stdin" + (" (the SOURCE material)" if name == "write" else ""))
         p.add_argument("--json", action="store_true", help="machine-readable output")
@@ -46,6 +48,9 @@ def main(argv=None):
             p.add_argument("--model", help="Claude model for `claude -p` (default: the CLI's default)")
         if name == "fix":
             p.add_argument("--rounds", type=int, default=3, help="max highlight/fix rounds (1 = a single pass)")
+        if name == "rewrite":
+            p.add_argument("--kind", choices=["article", "post"], help="what the text is (default: article if > 400 words or it has headings)")
+            p.add_argument("--workers", type=int, default=6, help="paragraphs rewritten in parallel")
         if name == "write":
             p.add_argument("--kind", choices=list(wr.KINDS), default="linkedin")
             p.add_argument("--brief", help="what the post should do, in a sentence")
@@ -61,6 +66,8 @@ def main(argv=None):
         t0 = time.time()
         if a.cmd == "write":
             return _write(a, text, t0)
+        if a.cmd == "rewrite":
+            return _rewrite(a, text, t0)
         r = _analyze(a, text)
         if a.cmd == "check":
             print(json.dumps(r, ensure_ascii=False, indent=1) if a.json else chk.report(r, show_text=not a.no_text), end="")
@@ -89,6 +96,23 @@ def main(argv=None):
     except (RemoteError, RuntimeError) as ex:
         print(f"unslop: {ex}", file=sys.stderr)
         return 2
+
+
+def _rewrite(a, text, t0):
+    log = (lambda m: print(m, file=sys.stderr, flush=True))
+    kind = {"article": "article", "post": "social media post"}.get(a.kind)
+    r = rw.rewrite(text, a.model, kind, a.workers, log=log, report=_analyze(a, text))
+    r["total_sec"] = round(time.time() - t0, 1)
+    out = a.out or ("unslop-rewrite.md" if a.file == "-" else str(Path(a.file).with_suffix("")) + ".rewrite.md")
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(r["text"], encoding="utf-8", newline="\n")
+    Path(out).with_suffix(".json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    if a.json:
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+    else:
+        print(rw.summary(r), end="")
+        print(f"wrote {out} and {Path(out).with_suffix('.json')} (total {r['total_sec']}s)")
+    return 0
 
 
 def _write(a, source, t0):
