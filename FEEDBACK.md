@@ -62,3 +62,7 @@ Overall: deslop v5 8, humanizer 1, tie 6 (meaning: tie 12, humanizer 2, deslop 1
 ## 2026-12-12: SFT r6 as a voice pass on unslop-write-v3 finals (no Alexey review yet)
 
 3/10 below 0.2 (knowledge-in-heads 0.176 -> 0.016, telegram-issue-bot 0.245 -> 0.034, course-15-spots 0.154 -> 0.108), but the diffs show the gain comes mostly from deleting commas after introductory phrases ("Sometimes,", "Currently,", "First,") and some meaning drift ("I'm listening to a [book]" -> "The author of the [book]", dropped opening line). price-complaints 0.462 -> 0.225 with only comma deletions and "had this phrase:" -> "says". Same lesson as the fixer: the detector rewards degraded punctuation and grammar. Not adopted. Any trained rewriter needs a gate that rejects punctuation-only and comma-deletion gains (score the output with the original punctuation restored, or require content-word changes for credit).
+
+## 2026-12-12: blind judge, unslop write v5 (light commas) vs v3 (10 posts, from source notes)
+
+Overall v3 5, v5 4, tie 1; publishable v3 10/10, v5 9/10. Quality about equal, while v5 gets 5/10 under 0.2 (v3 2/10). v5 failures: problem-framework kept a line addressed to the assistant from the notes ("You can already start suggesting...", not publishable); jobs-agent invented a "simpler version" framing (the fact checker flagged it, nothing removed it). Fixes in progress: drop assistant-directed meta lines; never ship a final with flagged claims.
