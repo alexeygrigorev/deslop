@@ -19,7 +19,7 @@ import time
 import fixable  # scripts/fixable.py (pure functions only; spaCy is not loaded)
 from common import TOKEN_FACT_RE, _is_fact, same_fact_present
 
-from . import remote, tells
+from . import commas, remote, tells
 
 SCORE_TOL = 0.02
 # Punctuation guard (2026-12-12): the detector rewards deleted commas ("Sometimes," -> "Sometimes"), so a score
@@ -57,6 +57,8 @@ Alexey's voice:
 - No hype, no marketing register, no dramatic setup or reveal, no takeaway promises, no tidy contrasts ("not X, but Y"), no triads for rhythm, no lead-ins that announce what follows ("Here's how:"), no question to the reader, no closing moral.
 - No filler or slang: just, actually, really, pretty, super, basically, simply, honestly, kick off, dive in, wrap up, jot down, folks, stuff, gonna.
 - No markdown (no bold, italics, headings, link syntax, emoji bullets) and no dashes as punctuation (no em dash, en dash, or " - " between clauses). Use a comma, a period or a new sentence.
+
+""" + commas.COMMA_STYLE + """
 
 What to do with each highlighted sentence:
 - Name what makes it read as AI (template rhythm, abstract or meta framing, a list of three, a generic promise or takeaway, announcement or brochure voice, a stock phrase, a vague pointer, hype, bold label, emoji, a stiff construction). Then rewrite it substantively: change the structure and the wording, not one word. A swapped word or an added contraction is not a fix.
@@ -201,6 +203,8 @@ def gate(old: str, new: str, text_without: str) -> str | None:
         return "dash"
     if len(SEMICOLON_RE.findall(new)) > len(SEMICOLON_RE.findall(old)):
         return "semicolon"
+    if len(commas.issues(new, old)) > len(commas.issues(old, old)):
+        return "comma:" + commas.issues(new, old)[0]["rule"]
     for rx in fixable.FILLER_RE:
         if len(rx.findall(new)) > len(rx.findall(old)):
             return f"filler:{rx.findall(new)[0].strip()}"
@@ -379,8 +383,17 @@ def doc_score2(text: str, local: bool = False) -> tuple[float, float]:
     return max(x[0] for x in s), max(x[1] for x in s)
 
 
+def normalize_passes(text: str, model: str | None = None, ref: str = "") -> dict:
+    """The mandatory passes: house style (contractions, no dashes or semicolons), then grammar with the light comma
+    style and the splice check. Returns {text, house_style, grammar, cost}."""
+    hs = house_style_pass(text, model)
+    gp = grammar_pass(hs["text"], model, ref)
+    return {"text": gp["text"], "house_style": hs, "grammar": gp, "cost": hs["cost"] + gp["cost"]}
+
+
 def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict | None = None, accept=None,
-         log=print, report: dict | None = None, source: str | None = None, claims: bool = True) -> dict:
+         log=print, report: dict | None = None, source: str | None = None, claims: bool = True,
+         prenorm: bool = False) -> dict:
     """Highlight, fix only the highlighted sentences, highlight again; until nothing is highlighted, nothing is
     applied, or a round brings no gain (score down by 0.005, or fewer detector/local/tell highlights), max `rounds`.
     claims: every fix goes through the claim judge against `source` (default: the input text), so a fix can't add a
@@ -388,12 +401,25 @@ def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict 
     accept(before, after) -> reason or None: an extra check of a round (coverage, draft gates); a failed round is
     undone and the loop stops. Score: a round may not raise the score at all; the fixes that raised their window most
     are dropped one by one until the score is not higher than before the round (none left: nothing is applied).
-    Then the house-style pass and the grammar pass."""
+    Then the house-style pass and the grammar pass.
+    prenorm: run those two passes on the input first, so the baseline (round 0) is already in house style and
+    grammatical (`unslop fix`; `write` normalizes its drafts itself).
+    Score guard (2026-12-12): the output never scores above round 0. The mandatory passes at the end can raise the
+    score (write-v4 systemology: "You will" -> "You'll" took 0.340 to 0.367, above the draft's 0.342); when they do,
+    the output is the round-0 text, which already passed them."""
     from . import check as chk
     check_opts = check_opts or {}
     local = bool(check_opts.get("local"))
-    report = report or chk.analyze(text, **check_opts)
     source = source if source is not None else text
+    pre = None
+    if prenorm:
+        pre = normalize_passes(text, model, source)
+        if pre["text"] != text:
+            log(f"pre-pass (house style + grammar): {words_changed(text, pre['text']):.0f}% of words changed")
+            text, report = pre["text"], None
+    report = report or chk.analyze(text, **check_opts)
+    base_report = report
+    base_text, base_score = report["text"], report["score"]
     vet = (lambda t, applied: vet_fixes(source, t, applied, model)) if claims else None
     hist = [{"round": 0, "score": report["score"], "flagged": len(report["flagged"]),
              "saturated": report.get("saturated", []), "highlights": highlights(report)}]
@@ -446,9 +472,11 @@ def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict 
         report = new
         if not gain:
             break
+    if pre:
+        cost.append(pre["cost"])
     hs = house_style_pass(report["text"], model)
     cost.append(hs["cost"])
-    gp = grammar_pass(hs["text"], model)
+    gp = grammar_pass(hs["text"], model, source)
     cost.append(gp["cost"])
     if hs["text"] != report["text"]:
         log(f"house style: {sum(1 for f in hs['fixes'] if f.get('applied', True))} fixes, {len(hs['left'])} left")
@@ -458,8 +486,17 @@ def loop(text: str, model: str | None = None, rounds: int = 3, check_opts: dict 
         report = chk.analyze(gp["text"], **check_opts)
         hist.append({"round": "house style + grammar", "score": report["score"], "flagged": len(report["flagged"]),
                      "saturated": report.get("saturated", []), "highlights": highlights(report)})
+    guard = None
+    if report["score"] > base_score and report["text"] != base_text:
+        guard = {"reverted": report["text"], "score": report["score"], "base_score": base_score}
+        log(f"score guard: final {report['score']:.3f} > round 0 {base_score:.3f}; back to the round-0 text")
+        fixes = [{**f, "applied": False, "gate": f"final_score_up:{report['score'] - base_score:+.3f}"}
+                 if f.get("applied") else f for f in fixes]
+        report = base_report
+        hist.append({"round": "score guard", "score": report["score"], "flagged": len(report["flagged"]),
+                     "saturated": report.get("saturated", []), "highlights": highlights(report)})
     return {"text": report["text"], "report": report, "rounds": hist, "fixes": fixes, "house_style": hs,
-            "grammar": gp, "cost": sum(cost), "sec": sum(sec)}
+            "grammar": gp, "pre": pre, "guard": guard, "cost": sum(cost), "sec": sum(sec)}
 
 
 def loop_report(text_before: str, res: dict) -> str:
@@ -558,7 +595,7 @@ def contract(text: str) -> str:
     return "".join(out)
 
 
-HOUSE = """You fix house-style problems in sentences of a text by Alexey Grigorev. Rules: no em dash, en dash, double hyphen or " - " between clauses, and no semicolons. Rewrite each listed sentence so it has none of these: use a comma, a period, a new sentence, "because", "so" or parentheses. Change nothing else: same words where possible, every fact, name, number and link kept, nothing added. No markdown.
+HOUSE = """You fix house-style problems in sentences of a text by Alexey Grigorev. Rules: no em dash, en dash, double hyphen or " - " between clauses, and no semicolons. Rewrite each listed sentence so it has none of these: use a period and a new sentence, "and", "because", "so", a comma or parentheses, but never join two full sentences with a comma alone (a comma splice). Change nothing else: same words where possible, every fact, name, number and link kept, nothing added. No markdown.
 Answer with JSON only, no code fence: {"fixes": [{"n": <number>, "fix": "<the sentence>"}]}"""
 
 
@@ -664,29 +701,29 @@ def fix_articles(text: str) -> tuple[str, list[dict]]:
     return "".join(out), changes
 
 
-GRAMMAR = """You proofread a short post by Alexey Grigorev before it is published. Find only real mistakes, the kind a careful native editor would mark as wrong (not as a matter of taste):
+GRAMMAR = """You proofread a short post by Alexey Grigorev before it is published. Find only real mistakes, the kind a careful native editor would mark as wrong (not as a matter of taste), and bring the commas to his light comma style:
 - grammar errors (a missing or wrong article, a/an, agreement, broken tense, broken word order, a wrong preposition) and typos;
-- phrasing carried over from speech, or translated word for word from Russian, that is not correct English, e.g. "I can be not actively involved" -> "I don't have to be actively involved", "Each next course" -> "Each new course".
-Casual, spoken-style English that is correct stays: "I thought it's fine, I'll pay", "has to be", "this was even before X", short sentences, starting with "So" or "And". Do not swap a correct word for a nicer one, do not change modal verbs or tense when the original is acceptable, do not restyle. Minimal edits only: change the fewest words, keep every fact, name, number and link, add nothing and remove nothing. No dashes as punctuation, no semicolons, no markdown, keep contractions. Most posts need no change at all.
-For each edit say whether the old sentence is an "error" (wrong English) or only "style" (correct but could be better); only errors are applied.
-Answer with JSON only, no code fence: {"edits": [{"old": "<the whole sentence, copied exactly>", "new": "<the corrected sentence>", "kind": "error|style", "why": "<a few words>"}]}"""
+- phrasing carried over from speech, or translated word for word from Russian, that is not correct English, e.g. "I can be not actively involved" -> "I don't have to be actively involved", "Each next course" -> "Each new course";
+- comma splices (two full sentences joined by a comma alone): always an error. Split them into two sentences, or join them with and, but or so;
+- commas: add a missing one where leaving it out confuses the reader or breaks grammar, and drop an optional one his style leaves out (rules and examples below).
+Casual, spoken-style English that is correct stays: "I thought it was fine and I'd pay", "has to be", "this was even before X", short sentences, starting with "So" or "And". Do not swap a correct word for a nicer one, do not change modal verbs or tense when the original is acceptable, do not restyle. Minimal edits only: change the fewest words, keep every fact, name, number and link, add nothing and remove nothing. No dashes as punctuation, no semicolons, no markdown, keep contractions. Most sentences need no change at all.
+
+""" + commas.COMMA_STYLE + """
+For each edit give its kind: "error" (wrong English, a comma splice included), "comma" (a comma added or dropped for the light comma style above, nothing else changed) or "style" (correct but could be better). Errors and comma edits are applied, style edits are not.
+Answer with JSON only, no code fence: {"edits": [{"old": "<the whole sentence, copied exactly>", "new": "<the corrected sentence>", "kind": "error|comma|style", "why": "<a few words>"}]}"""
 
 
-def grammar_pass(text: str, model: str | None = None) -> dict:
-    """Last step: deterministic a/an, then Claude fixes grammar, typos and spoken or calqued phrasing with minimal
-    edits. Each edit must be one sentence of the text found once, change only a few words, keep the facts, add none."""
-    text, art = fix_articles(text)
-    fixes = [{"rule": "article", **c, "applied": True} for c in art]
-    r = run_claude_json(GRAMMAR, f"Text:\n<<<\n{text.strip()}\n>>>", model)
-    edits = []
-    for x in r["data"].get("edits", []):
+def _grammar_edits(text: str, data: dict, fixes: list, edits: list) -> None:
+    """Gate Claude's grammar edits; appends to fixes (all) and edits (applied (start, end, new))."""
+    for x in data.get("edits", []):
         if not isinstance(x, dict):
             continue
         old, new = str(x.get("old") or "").strip(), " ".join(str(x.get("new") or "").split())
-        item = {"rule": "grammar", "old": old, "new": new, "why": str(x.get("why", ""))}
+        kind = str(x.get("kind", "error")).lower()
+        item = {"rule": "grammar" if kind != "comma" else "comma", "old": old, "new": new, "why": str(x.get("why", ""))}
         if not old or not new or old == new:
             continue
-        if str(x.get("kind", "error")).lower() != "error":
+        if kind not in ("error", "comma"):
             fixes.append({**item, "applied": False, "gate": "style, not an error"})
             continue
         i = text.find(old)
@@ -696,6 +733,8 @@ def grammar_pass(text: str, model: str | None = None) -> dict:
         why = gate(old, new, text[:i] + text[i + len(old):])
         if why == "unchanged":  # punctuation or case only
             why = None
+        if kind == "comma" and not why and _words(old) != _words(new):
+            why = "comma edit changed words"
         pct = words_changed(old, new)
         if not why and (abs(len(old.split()) - len(new.split())) > 4 or (pct > 40 and pct * len(old.split()) / 100 > 5)):
             why = "not minimal"
@@ -704,7 +743,32 @@ def grammar_pass(text: str, model: str | None = None) -> dict:
             continue
         fixes.append({**item, "applied": True})
         edits.append((i, i + len(old), new))
-    text = apply_edits(text, edits)
+
+
+def grammar_pass(text: str, model: str | None = None, ref: str = "") -> dict:
+    """Last step: deterministic a/an, then Claude fixes grammar, typos, spoken or calqued phrasing and comma splices,
+    and brings commas to the light comma style, with minimal edits. Each edit must be one sentence of the text found
+    once, change only a few words, keep the facts, add none. The deterministic comma check (commas.issues: splices,
+    missing list commas; ref = the source, for list items) goes into the request as must-fix flags; splices it still
+    finds afterwards get one more focused request. Returns {text, fixes, cost, comma_issues (left)}."""
+    text, art = fix_articles(text)
+    fixes = [{"rule": "article", **c, "applied": True} for c in art]
+    cost = 0.0
+    for attempt in range(2):
+        flags = commas.issues(text, ref)
+        if attempt and not flags:
+            break
+        user = f"Text:\n<<<\n{text.strip()}\n>>>"
+        if flags:
+            user += ("\n\nOur comma checker flagged these; fix each one (they are errors):\n"
+                     + "\n".join(f'- "{f["sentence"]}": {f["why"]}' for f in flags))
+        if attempt:
+            user += "\n\nOnly fix the flagged sentences this time."
+        r = run_claude_json(GRAMMAR, user, model)
+        cost += r.get("cost") or 0.0
+        edits = []
+        _grammar_edits(text, r["data"], fixes, edits)
+        text = apply_edits(text, edits)
     text, art2 = fix_articles(text)
     fixes += [{"rule": "article", **c, "applied": True} for c in art2]
-    return {"text": text, "fixes": fixes, "cost": r.get("cost") or 0.0}
+    return {"text": text, "fixes": fixes, "cost": cost, "comma_issues": commas.issues(text, ref)}

@@ -23,6 +23,7 @@ from pathlib import Path
 from common import same_fact_present
 
 from . import check as chk
+from . import commas
 from . import fix as fx
 from . import remote
 from . import tells
@@ -31,8 +32,9 @@ VOICE = Path(__file__).resolve().parents[1] / "examples" / "voice" / "examples.j
 # Many-shot voice (2026-12-12): 38 passages Alexey wrote before 2023 (19 LinkedIn posts, 12 Stack Exchange answers,
 # DTC blog, course READMEs), each scoring < 0.2, picked from data_local/sft_voice/passages_scored.jsonl. They come
 # from his data export, so they stay out of git (data_local/). Without the file, the 6 short examples above are used.
-VOICE_MANY = Path(os.environ.get("UNSLOP_VOICE_EXAMPLES") or
-                  Path(__file__).resolve().parents[2] / "data_local" / "voice_manyshot" / "examples.jsonl")
+# Since write-v5 (2026-12-12) they are opt-in: with them, write-v4 scored worse than v3 (median 0.343 vs 0.303), so
+# the default is v3's 6 short examples again. Set UNSLOP_VOICE_EXAMPLES=data_local/voice_manyshot/examples.jsonl.
+VOICE_MANY = Path(os.environ["UNSLOP_VOICE_EXAMPLES"]) if os.environ.get("UNSLOP_VOICE_EXAMPLES") else None
 
 KINDS = {
     "linkedin": "A LinkedIn post: 80-220 words, short paragraphs separated by blank lines, plain text. "
@@ -69,7 +71,8 @@ VOICE_GUIDE = """How Alexey writes (study the examples, they are prose he wrote 
 - Plain words, first person, contractions. Concrete verbs; say who does what. No hype, no marketing register, no dramatic setup or reveal, no takeaway promises ("you'll leave with"), no tidy contrasts ("not X, but Y"), no triads for rhythm.
 - No filler or slang (just, actually, really, pretty, super, basically, honestly, kick off, dive in, folks, stuff, gonna).
 - No markdown at all (no bold, italics, headings, bullet or numbered lists) and no dashes as punctuation (no em dash, en dash or " - " between clauses). Use a comma, a period or a new sentence.
-"""
+
+""" + commas.COMMA_STYLE
 
 PLAN = """You plan a short post for Alexey Grigorev from his own material (notes or a voice transcript, possibly in Russian). List the points the post has to make, in the order a reader needs them. Each point is one short line in English and keeps its specifics: the concrete step, tool, name, number or example from the SOURCE. Take only what the SOURCE says, and write names, products and numbers exactly as the SOURCE has them (do not expand or correct a name); leave out side remarks, false starts and things he says he is unsure about unless they matter to the point. Usually 3-7 points.
 Mark a point optional when the post can do without it: a side detail, or a point that rests on a name or term a voice transcript garbled (mixed scripts like "Data с подкаст", a word that makes no sense in context). Never require a garbled name: write the point in general words ("my podcast") so the post can make it without the name.
@@ -90,13 +93,13 @@ ANGLES = [
 
 
 def voice_examples() -> list[dict]:
-    path = VOICE_MANY if VOICE_MANY.exists() else VOICE
+    path = VOICE_MANY if VOICE_MANY and VOICE_MANY.exists() else VOICE
     return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
 
 
 MANY_SHOT = """Below are {n} passages Alexey wrote himself before AI tools existed: LinkedIn posts first, then Stack Exchange answers, blog and course text. This is how he writes. Imitate how he writes, not what he wrote about:
 - how he opens (the plain news, his situation or a direct answer in the first sentence),
-- his sentence shapes: a longer sentence with because, so, but, although or a "which" clause next to a short one, full sentences with articles and pronouns, commas where English needs them,
+- his sentence shapes: a longer sentence with because, so, but, although or a "which" clause next to a short one, full sentences with articles and pronouns, light commas as in the comma rules above,
 - how plain and unpolished it is: everyday words, small hedges (I think, I believe, quite, usually), no tidy summary, no hook, and he stops when he's done.
 Take no facts, names, links, numbers or phrases from them; the content comes only from the SOURCE. Where an example breaks the house rules above (a dash, an emoji, a list, a question to the reader, "=)"), the rules win."""
 
@@ -184,6 +187,7 @@ def draft_gates(post: str, source: str, kind: str, allow_lists: bool, brief: str
     if fill:
         out.append("filler: " + ", ".join(fill))
     out += length_gates(post, kind, brief)
+    out += [f"comma: {x['why']} ({x['sentence']})" for x in commas.issues(post, source)]
     return out
 
 
@@ -266,7 +270,7 @@ def _one_draft(system, user, source, kind, allow_lists, model, angle=None, brief
     post = chk.normalize(str(data.get("post", "")))
     gates = draft_gates(post, source, kind, allow_lists, brief)
     tries = [{"post": post, "gates": gates}]
-    if gates:
+    if [g for g in gates if not g.startswith("comma:")]:
         extra = (" " + SHORTEN) if any(g.startswith("too long") for g in gates) else ""
         data, cl = _ask(system, user + "\n\nYour previous draft:\n<<<\n" + post + "\n>>>\nIt failed these checks: "
                         + "; ".join(gates) + "." + extra + " Write it again from the SOURCE and fix them.", model)
@@ -294,7 +298,7 @@ def repair_final(post: str, claims: list[dict], source: str, accept, model: str 
     judge then finds fewer unsupported claims and the edit passes accept (draft gates, required points). Facts come
     before the score here, so there is no score guard; the change is a few words."""
     new, c1 = repair_claims(post, claims, source, model)
-    new = fx.grammar_pass(fx.house_style_pass(new, model)["text"], model)["text"] if new != post else new
+    new = fx.grammar_pass(fx.house_style_pass(new, model)["text"], model, source)["text"] if new != post else new
     if new == post:
         return post, claims, {"cost": c1, "why": "no change"}
     left, c2 = fx.unsupported_claims(source, new, model)
@@ -321,6 +325,17 @@ def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k:
     for i, c in enumerate(cands, 1):
         c["id"], c["angle"] = i, (i - 1) % len(ANGLES)
     cost = [c["cost"] for c in cands]
+    # Every draft goes through the mandatory passes (house style, grammar with the light comma style and the splice
+    # check) before it is judged and scored, so the draft score is the score of a publishable text and the passes at
+    # the end of the loop can't push the final above it (write-v4 systemology: 0.342 -> 0.367 from "You'll").
+    with ThreadPoolExecutor(max_workers=k) as ex:
+        norm = list(ex.map(lambda c: fx.normalize_passes(c["post"], model, source), cands))
+    for c, n in zip(cands, norm):
+        c["raw"], c["post"] = c["post"], chk.normalize(n["text"])
+        c["norm_fixes"] = [f for f in n["grammar"]["fixes"] + n["house_style"]["fixes"]
+                           if f.get("applied") and f["rule"] != "contraction"]
+        c["gates"] = draft_gates(c["post"], source, kind, allow_lists, brief)
+        cost.append(n["cost"])
     with ThreadPoolExecutor(max_workers=k + 1) as ex:
         fcov = ex.submit(coverage_many, required(points), source, {c["id"]: c["post"] for c in cands}, model)
         fcl = [ex.submit(fx.unsupported_claims, source, c["post"], model) for c in cands]
@@ -358,6 +373,10 @@ def best_draft(source: str, kind: str, brief: str | None, points: list[dict], k:
         bad = win["claims"] + [{"claim": x, "why": "not in the SOURCE"} for x in win["invented"]]
         post, rc = repair_claims(win["post"], bad, source, model)
         cost.append(rc)
+        if post != win["post"]:
+            n = fx.normalize_passes(post, model, source)
+            post = chk.normalize(n["text"])
+            cost.append(n["cost"])
         left, rc2 = fx.unsupported_claims(source, post, model)
         cost.append(rc2)
         gates = draft_gates(post, source, kind, allow_lists, brief)
@@ -509,13 +528,24 @@ def write(source: str, kind: str = "linkedin", brief: str | None = None, model: 
                             "saturated": report.get("saturated", []), "highlights": fx.highlights(report)})
         else:
             log(f"final repair rejected: {info.get('why')}")
+    score_draft = history[0]["score"]  # the detector score of the draft as checked in round 0
+    final_guard = lp.get("guard")
+    if report["score"] > score_draft and post != draft:
+        log(f"score guard: final {report['score']:.3f} > draft {score_draft:.3f}; the final is the draft")
+        final_guard = {"reverted": post, "score": report["score"], "base_score": score_draft}
+        post, final_claims = pp.get("text") or draft, win.get("claims", [])
+        report = chk.analyze(post, **check_opts)
+        history.append({"round": "score guard", "score": report["score"], "flagged": len(report["flagged"]),
+                        "saturated": report.get("saturated", []), "highlights": fx.highlights(report)})
     cands = [{"id": c["id"], "angle": c["angle"], "score": c["score"], "score_nc": c["score_nc"], "ok": c["ok"], "gates": c["gates"],
               "lost": c["lost"], "invented": c["invented"], "claims": c.get("claims", []), "post": c["post"],
-              "redrafted": len(c["tries"]) > 1} for c in bd["candidates"]]
+              "raw": c.get("raw"), "norm_fixes": c.get("norm_fixes", []), "redrafted": len(c["tries"]) > 1} for c in bd["candidates"]]
     return {"source": source, "kind": kind, "brief": brief, "draft": draft, "post": post, "key_points": points,
             "picked": win["id"], "candidates": cands, "repaired": bd.get("repaired"),
             "draft_gates_final": draft_gates(post, source, kind, allow, brief),
-            "score_draft": win["score"], "score_checked": history[0]["score"], "score": fx.doc_score(post),
+            "score_draft": score_draft, "score_draft_pick": win["score"], "score_checked": history[0]["score"],
+            "score": report["score"], "score_guard": final_guard,
+            "comma_issues": {"draft": commas.issues(draft, source), "final": commas.issues(post, source)},
             "score_draft_nc": win["score_nc"], "score_nc": fx.doc_score2(post)[1],
             "commas_per_100w": {"draft": commas100(draft), "final": commas100(post)},
             "paragraph_pass": pp.get("applied", []), "rounds": history, "fixes": fixes,
@@ -539,6 +569,13 @@ def summary(r: dict) -> str:
     if r.get("candidates"):
         L.append("drafts: " + ", ".join(f"{c['id']}: {c['score']:.3f}{'' if c['ok'] else ' (failed)'}"
                                         + (" <- picked" if c["id"] == r["picked"] else "") for c in r["candidates"]))
+    if r.get("score_guard"):
+        g = r["score_guard"]
+        L.append(f"score guard: the passes took the final to {g['score']:.3f}, above {g['base_score']:.3f}; reverted")
+    ci = (r.get("comma_issues") or {}).get("final")
+    if ci:
+        L.append("WARNING: comma check: " + "; ".join(f"{x['why']} ({x['sentence']})" for x in ci))
+    L.append(f"commas per 100 words: draft {r['commas_per_100w']['draft']}, final {r['commas_per_100w']['final']}")
     if r.get("draft_gates_final"):
         L.append(f"WARNING: final post fails draft gates: {'; '.join(r['draft_gates_final'])}")
     if r.get("unsupported_claims"):
@@ -561,9 +598,13 @@ LEGEND = ("Columns: SOURCE = Alexey's raw material (the input: a note or voice t
           "first version (best of 4 drafts, claim-checked against the source); FINAL = after the highlight -> fix "
           "rounds (each fix claim-checked, no score increase) and the house-style and grammar passes. Highlights = "
           "what the highlighter flags in that version (darker = bigger score gain from a rewrite). Score = slop "
-          "score, a guide; the north star is below 0.2. From v4: drafts are written with 38 of Alexey's pre-2023 "
-          "passages as voice examples, and every score comparison also scores both texts with commas stripped (the "
-          "detector rewards deleted commas); meta.score_nc gives the comma-stripped draft and final scores.")
+          "score, a guide; the north star is below 0.2. From v5 (2026-12-12): light commas like Alexey's pre-2023 "
+          "writing (no comma after short intro words like 'Sometimes' or 'In November', none before short and/but "
+          "clauses; kept in lists, around non-restrictive clauses and after long intro clauses), no comma splices "
+          "(a deterministic check flags them and the grammar pass splits them); every draft goes through house style "
+          "and grammar before it is scored, and the final never scores above the draft (if the last passes raise it, "
+          "the final is the draft). Every score comparison also scores both texts with commas stripped; meta.score_nc "
+          "gives those scores, meta.commas_per_100w the comma rate, meta.comma_issues what the check still flags.")
 
 
 def review_row(r: dict, rid: str, title: str) -> dict:
@@ -577,6 +618,7 @@ def review_row(r: dict, rid: str, title: str) -> dict:
             "meta": {"notes": [LEGEND], "legend": LEGEND, "changed": r["post"] != r["draft"], "kind": r["kind"], "rounds": r["rounds"],
                      "score_nc": {"draft": r.get("score_draft_nc"), "final": r.get("score_nc")},
                      "commas_per_100w": r.get("commas_per_100w"),
+                     "comma_issues": r.get("comma_issues"), "score_guard": r.get("score_guard"),
                      "invented": r["unsupported_facts"], "unsupported_claims": r.get("unsupported_claims", []),
                      "key_points": r["key_points"], "chars": r.get("chars"),
                      "words_changed_draft_final": r.get("words_changed_draft_final"),

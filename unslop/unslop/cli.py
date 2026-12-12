@@ -72,7 +72,7 @@ def main(argv=None):
             res = fx.fix(r, a.model)
             text_out = res["text"]
         else:
-            res = fx.loop(text, a.model, a.rounds, opts, log=log, report=r)
+            res = fx.loop(text, a.model, a.rounds, opts, log=log, report=r, prenorm=True)
             text_out = res["text"]
         out = a.out or (("unslop-out.md" if a.file == "-" else str(Path(a.file).with_suffix("")) + ".unslop.md"))
         Path(out).parent.mkdir(parents=True, exist_ok=True)
