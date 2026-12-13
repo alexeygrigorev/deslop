@@ -231,3 +231,4 @@
 - 19:05 Rewrite v2 batch done (20/20, rc 0). Sets rewrite-long-v2 / rewrite-posts-v2 built; blind pack v2 (unslop v2 vs humanizer) being judged; highlights next (service free now).
 - 19:20 Blind judge v2 vs humanizer: 7-11-2 (v1 1-19); unslop keeps info (lost 4 vs 28) but is less natural (natural 0-13-7). Next: v3 = bold rewrite + information repair loop.
 - 2026-12-13 01:40 The v2 highlights job hung for ~7 h (no set changed since 18:41, almost no service calls); stopped and restarted per set with a 30-min timeout. v3 test (bold rewrite + info repair) running on 2 posts.
+- 01:45 Correction: the 7-hour stall was the laptop (no calls reached unslop-srv between 17:59 and 00:35; the service answers health in 8 ms). Laptop-side jobs pause when the laptop sleeps. Both jobs running again.
