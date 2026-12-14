@@ -24,6 +24,23 @@ Each selected block goes through:
    recheck; if it still fails, the original stays, with only its bold/italic markers and emoji removed (no words
    change, so no information can be lost).
 
+v3 (2026-12-12, after the v2 blind judge: humanizer 11, v2 7, tie 2; natural humanizer 13, tie 7, v2 0, "stays stiff
+and close to the original", keeps clichés like "Isolation is everything", "it just works"): bold rewrite + information
+repair. Same paragraph selection as v2. Each selected block goes through:
+
+1. bold rewrite: Claude writes the block fresh for natural prose (restructure, merge or split sentences within the
+   block, cut clichés, slogans and filler, plain words, varied rhythm, Alexey's voice), told not to copy the original's
+   phrasing, but to keep every unit of information;
+2. the v2 deterministic gates (one retry) and the house style + grammar passes;
+3. information diff: the strict judge lists every fact, number, name, link, date, meaningful qualifier or intensifier
+   ("critically", "quietly", "real", "first-hand"), opinion and punchline of the original as kept/lost/changed, and
+   lists what the rewrite adds;
+4. repair: a minimal edit that weaves each lost unit back in the rewrite's own style (not by pasting the original
+   sentence) and removes additions, then the diff again; up to 2 rounds;
+5. if still lossy: the v2 conservative rewrite of that block (same gates, judge and repairs), then the original with
+   formatting stripped.
+A heading whose text other parts of the document refer to (by name or #anchor) is not renamed.
+
 The detector score of each paragraph (as written and with commas stripped) is reported, never optimized.
 """
 from __future__ import annotations
@@ -180,16 +197,32 @@ Same language, same person (I, we, you), same tense. No markdown, no headings.
 
 Answer with JSON only, no code fence: {{"tells": ["<what read as AI, a few words each>"], "paragraph": "<the rewritten block>"}}"""
 
+# v3: the same keep/remove rules, but the block is written fresh instead of edited
+_V2_READ = RULES[RULES.index("How it should read:"):RULES.index("Same language, same person")]
+BOLD_READ = """How it should read (this is a rewrite, not an edit):
+- Write the block fresh, the way Alexey would tell it to a colleague at the next desk. Do not copy the original's sentences or phrasing: restructure them, merge or split sentences, reorder within the block when it reads better. Reuse the original's words only for names, technical terms, numbers and short plain facts (a plain list item like "One window per agent task" can stay).
+- Cut clichés, slogans and stock phrases and say the claim behind them in plain, specific words: "Isolation is everything" -> separate worktrees matter most; "With them, it just works" -> with them the agents don't get in each other's way; "This may sound familiar." -> drop it or state the situation; "X is a superpower", "changed everything", "the real bottleneck", "game-changer", "the catch", "the bigger lesson", "beats". The point stays, the packaging goes.
+- Drop sentences that only restate the previous one, announce what comes next or wrap up with a moral, but move any information they carry into another sentence.
+- Natural rhythm: vary sentence length, a longer sentence with a clause next to a short one. No choppy fragments, no telegraph style, no tidy parallel structures. Full sentences with articles and pronouns.
+- Plain, common words and concrete verbs. Say who does what. First person where the original has it, contractions (I'm, don't, it's, we're).
+- Explain with because, since, so, but. No filler or slang: just, actually, really, pretty, super, basically, simply, honestly, truly, kick off, dive in, wrap up, folks, stuff, gonna.
+- No dashes, no semicolons, no bold, italics or emoji.
+- Shorter is good when the length came from staging, hype and repetition. It is never good when it comes from dropping information: every fact, number, qualifier, opinion and punchline must still be there.
+
+"""
+BOLD_RULES = RULES.replace(_V2_READ, BOLD_READ)
+assert BOLD_RULES != RULES
+
 JUDGE = """You check whether a REWRITE of a paragraph keeps exactly the information of the ORIGINAL. Be strict and complete.
 
-Step 1. Split the ORIGINAL into atomic information units: each fact, claim, event, number, date, price, name, product, link, technical term, example, list item, reason or cause, result, opinion or judgment, plan, condition, contrast, request to the reader, and each qualifier or hedge that limits a claim ("roughly", "most", "may", "still", "only", "for years", "I think"). A compound sentence gives several units.
+Step 1. Split the ORIGINAL into atomic information units: each fact, claim, event, number, date, price, name, product, link, technical term, example, list item, reason or cause, result, opinion or judgment, plan, condition, contrast, request to the reader, and each qualifier or hedge that limits a claim ("roughly", "most", "may", "still", "only", "for years", "I think"). Each qualifier or intensifier that carries meaning is its own unit ("critically", "quietly", "real", "first-hand", "huge", "almost", "never", "fully", "completely"). Each opinion and punchline is a unit for the point it makes ("Isolation is everything" = separate worktrees matter most; "Being pragmatic beats being dogmatic" = the reason for a choice). A compound sentence gives several units.
 Step 2. For each unit say if the REWRITE states it with the same meaning: "kept"; "lost" (missing); "changed" (different meaning, actor, number, a weaker or stronger claim, a lost or added hedge, more general or more specific).
 Step 3. List everything the REWRITE says that the ORIGINAL does not: an added detail, reason, consequence, example, opinion, hedge or summary. Rewording, reordering, splitting or merging sentences, contractions and dropping staging are fine.
-Information is what a reader learns, not how it is said. Tone, irony, drama, emphasis, formatting (bold, emoji, bullets) and rhetorical form are not information. Staging that only announces what follows ("Let me explain.", "Here's what I learned:", "Here's my setup:") is not information, and an empty REWRITE is fine when the ORIGINAL is only staging. A rhetorical question counts only for the claim it implies ("Cost? Zero." implies "it costs nothing", and a plain statement of that keeps it). A fixed typo is not a change. Saying plainly what the ORIGINAL clearly implies is kept, not added. An opinion or punchline counts as kept when the rewrite makes the same point in plain words. Do flag real changes of meaning, however small.
+Information is what a reader learns, not how it is said. Tone, irony, drama, emphasis, formatting (bold, emoji, bullets) and rhetorical form are not information. Staging that only announces or frames ("Let me explain.", "Here's how.", "Here's what I learned:", "Here's my setup:", "It turns out", "The interesting thing is", "The bigger lesson?", "Of course,") is not information, and neither are list enumeration ("first", "a few") or filler adverbs used for emphasis only ("simply", "really", "honestly", "actually", "just" when it doesn't mean "recently" or "only"). Hype is not information either: for "X changed everything", "X is a superpower", "X is a game-changer", "X is everything" the unit is the plain point (X made a big difference, X is very useful, X matters most), and a plain statement of that point is kept; never require the hype's strength or wording back. A qualifier or intensifier that changes what is claimed is information ("critically lacking", "quietly", "real practitioners", "first-hand", "never", "most", "only"). An empty REWRITE is fine when the ORIGINAL is only staging. A rhetorical question counts only for the claim it implies ("Cost? Zero." implies "it costs nothing", and a plain statement of that keeps it). A fixed typo is not a change. Saying plainly what the ORIGINAL clearly implies is kept, not added. An opinion or punchline counts as kept when the rewrite makes the same point in plain words. Do flag real changes of meaning, however small.
 
 Answer with JSON only, no code fence: {"units": [{"unit": "<short>", "status": "kept|lost|changed", "note": "<for lost or changed: what the rewrite says instead>"}], "added": [{"text": "<words from the rewrite>", "why": "<why it is new>"}]}"""
 
-REPAIR = """You fix a REWRITE of a paragraph so it keeps exactly the information of the ORIGINAL. A judge found problems: units of the ORIGINAL that the rewrite lost or changed, and things the rewrite added. Edit the REWRITE minimally: put each lost or changed unit back with the ORIGINAL's meaning and strength, and remove each addition. Put a unit back as a plain statement in the rewrite's style; never bring back the ORIGINAL's staging, hype, bold, emoji, dashes or semicolons, and never add markdown. If the rewrite is a list, keep it a list with the same markers.
+REPAIR = """You fix a REWRITE of a paragraph so it keeps exactly the information of the ORIGINAL. A judge found problems: units of the ORIGINAL that the rewrite lost or changed, and things the rewrite added. Edit the REWRITE minimally: put each lost or changed unit back with the ORIGINAL's meaning and strength, and remove each addition. Leave the rest of the REWRITE as it is. Weave each unit back naturally in the rewrite's own style and wording: a word, a clause or a short sentence where it fits. Never paste the ORIGINAL's sentence back, and never bring back its clichés, slogans, staging, hype, bold, emoji, dashes or semicolons; a slogan comes back as the plain point it makes. Never add markdown. Contractions and the light comma style stay. If the rewrite is a list, keep it a list with the same markers.
 Answer with JSON only, no code fence: {"paragraph": "<the fixed rewrite>"}"""
 
 
@@ -318,13 +351,13 @@ def _body(b: dict) -> tuple[str, str]:
 
 
 def rewrite_call(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str, model: str | None,
-                 retry: list[str] | None = None, last: str | None = None) -> tuple[str, list, float]:
+                 retry: list[str] | None = None, last: str | None = None, mode: str = "bold") -> tuple[str, list, float]:
     hit_ids = [t["id"] for f in flags for t in f["tells"]]
     for f in flags:
         hit_ids += [t["id"] for s in f["stylint"] for t in tells.by_stylint_tag(s["tag"])]
     tl = tells.prompt_tells(hit_ids, "articles" if doc_kind == "article" else "posts", n_general=25)
     role = ROLE[b["kind"]].format(kind=doc_kind)
-    system = (RULES.format(kind=doc_kind, role=role) + "\n\nAI-writing tells to look for (from our catalog):\n"
+    system = ((BOLD_RULES if mode == "bold" else RULES).format(kind=doc_kind, role=role) + "\n\nAI-writing tells to look for (from our catalog):\n"
               + "\n".join(tells.brief(t) for t in tl))
     user = []
     if prev:
@@ -380,74 +413,103 @@ def _passes(text: str, model: str | None, kind: str = "prose") -> tuple[str, flo
     return out, hs["cost"] + gp["cost"], [f for f in hs["fixes"] + gp["fixes"] if f.get("applied")]
 
 
+def _attempt(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str, model: str | None, clean: str, rest: str,
+             rec: dict, mode: str) -> tuple[str | None, dict | None, str]:
+    """One rewrite path (mode "bold" for v3, "conservative" for v2): rewrite, gates (one retry), house style + grammar,
+    information diff, up to 2 repairs with a new diff each. Returns (text, judge, reason): text None when the gates
+    failed; judge["ok"] False when information is still lost or added."""
+    kind = b["kind"]
+    tag = "" if mode == "bold" else "v2 "
+
+    def cost(c):
+        rec["cost"] += c
+
+    new, tl, c = rewrite_call(b, prev, nxt, flags, doc_kind, model, mode=mode)
+    cost(c)
+    rec.setdefault("tells", tl)
+    new = strip_format(new)
+    why = gates(clean, new, rest, kind)
+    rec["steps"].append({"step": f"{tag}rewrite", "text": new, "gates": why})
+    if why:
+        new2, tl, c = rewrite_call(b, prev, nxt, flags, doc_kind, model, retry=why, last=new, mode=mode)
+        cost(c)
+        new2 = strip_format(new2)
+        why2 = gates(clean, new2, rest, kind)
+        rec["steps"].append({"step": f"{tag}rewrite retry", "text": new2, "gates": why2})
+        if why2:
+            return None, None, f"{tag}gates: " + "; ".join(why2)
+        new = new2
+    new, c, pf = _passes(new, model, kind)
+    cost(c)
+    rec["steps"].append({"step": f"{tag}house style + grammar", "text": new, "fixes": pf})
+    j, c = judge(clean, new, model)
+    cost(c)
+    rec["steps"].append({"step": f"{tag}judge", "info": j})
+    for k in range(2):
+        if j["ok"]:
+            break
+        fixed, c = repair(clean, new, j, model)
+        cost(c)
+        fixed = strip_format(fixed)
+        why = gates(clean, fixed, rest, kind)
+        rec["steps"].append({"step": f"{tag}repair {k + 1}", "text": fixed, "gates": why})
+        if why:
+            continue
+        fixed, c, pf = _passes(fixed, model, kind)
+        cost(c)
+        j2, c = judge(clean, fixed, model)
+        cost(c)
+        rec["steps"].append({"step": f"{tag}judge {k + 2}", "info": j2})
+        new, j = fixed, j2
+    reason = "" if j["ok"] else (f"{tag}info: " + "; ".join([f'{u.get("status")} {u.get("unit")}' for u in j["bad"]]
+                                                            + [f'added "{a.get("text")}"' for a in j["added"]]))
+    return new, j, reason
+
+
 def one_paragraph(b: dict, bl: list[dict], text: str, flags: list[dict], doc_kind: str, model: str | None,
                   log=None) -> dict:
-    """Rewrite one block through all gates. Returns the paragraph record."""
+    """Rewrite one block: bold rewrite + repair, else the v2 conservative rewrite, else the original with formatting
+    stripped. Returns the paragraph record."""
     rest = text[:b["start"]] + text[b["end"]:]
     prev, nxt = _ctx(bl, b["i"])
     prefix, body = _body(b)
     clean = strip_format(body, bullets=b["kind"] == "list")  # the original without formatting: gates, judge, fallback
     fallback = prefix + clean
-    kind = b["kind"]
     rec = {"i": b["i"], "before": b["text"], "house": b.get("house", []),
            "flags": [{"text": f["text"], "why": f["why"], "source": f["source"], "gain": f["gain"]} for f in flags],
            "steps": [], "cost": 0.0}
-
-    def fall(reason):
-        return {**rec, "after": fallback, "status": "fallback",
-                "fallback_changed": fallback.strip() != b["text"].strip(), "reason": reason}
-
+    reasons = []
     try:
-        new, tl, c = rewrite_call(b, prev, nxt, flags, doc_kind, model)
-        rec["cost"] += c
-        rec["tells"] = tl
-        new = strip_format(new)
-        why = gates(clean, new, rest, kind)
-        rec["steps"].append({"step": "rewrite", "text": new, "gates": why})
-        if why:
-            new2, tl, c = rewrite_call(b, prev, nxt, flags, doc_kind, model, retry=why, last=new)
-            rec["cost"] += c
-            new2 = strip_format(new2)
-            why2 = gates(clean, new2, rest, kind)
-            rec["steps"].append({"step": "rewrite retry", "text": new2, "gates": why2})
-            if why2:
-                return fall("gates: " + "; ".join(why2))
-            new = new2
-        new, c, pf = _passes(new, model, kind)
-        rec["cost"] += c
-        rec["steps"].append({"step": "house style + grammar", "text": new, "fixes": pf})
-        j, c = judge(clean, new, model)
-        rec["cost"] += c
-        rec["steps"].append({"step": "judge", "info": j})
-        for k in range(2):
-            if j["ok"]:
-                break
-            fixed, c = repair(clean, new, j, model)
-            rec["cost"] += c
-            fixed = strip_format(fixed)
-            why = gates(clean, fixed, rest, kind)
-            rec["steps"].append({"step": f"repair {k + 1}", "text": fixed, "gates": why})
-            if why:
-                continue
-            fixed, c, pf = _passes(fixed, model, kind)
-            rec["cost"] += c
-            j2, c = judge(clean, fixed, model)
-            rec["cost"] += c
-            rec["steps"].append({"step": f"judge {k + 2}", "info": j2})
-            new, j = fixed, j2
-        rec["info"] = j
-        if not j["ok"]:
-            return fall("info: " + "; ".join([f'{u.get("status")} {u.get("unit")}' for u in j["bad"]]
-                                             + [f'added "{a.get("text")}"' for a in j["added"]]))
-        after = prefix + new if new.strip() else ""
-        if after.strip() == b["text"].strip():
-            return {**rec, "after": b["text"], "status": "unchanged", "reason": "same text"}
-        return {**rec, "after": after, "status": "rewritten" if after else "dropped"}
+        for mode in ("bold", "conservative"):
+            new, j, reason = _attempt(b, prev, nxt, flags, doc_kind, model, clean, rest, rec, mode)
+            if new is not None and j and j["ok"]:
+                rec["info"], rec["mode"] = j, mode
+                after = prefix + new if new.strip() else ""
+                if after.strip() == b["text"].strip():
+                    return {**rec, "after": b["text"], "status": "unchanged", "reason": "same text"}
+                return {**rec, "after": after, "status": "rewritten" if after else "dropped",
+                        **({"reason": "bold failed: " + reasons[0]} if reasons else {})}
+            if j:
+                rec["info"] = j
+            reasons.append(reason)
     except RuntimeError as ex:
-        return fall(f"error: {ex}")
+        reasons.append(f"error: {ex}")
     finally:
         if log:
             log(f"  p{b['i'] + 1}: done")
+    return {**rec, "after": fallback, "status": "fallback", "fallback_changed": fallback.strip() != b["text"].strip(),
+            "reason": " | ".join(reasons)}
+
+
+def _heading_referenced(body: str, rest: str) -> bool:
+    """A heading that other text names (its title in quotes or prose, or a #anchor link) keeps its wording."""
+    plain = " ".join(strip_format(body).split()).strip().lower()
+    if not plain:
+        return False
+    slug = re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", plain))
+    low = " ".join(rest.split()).lower()
+    quoted = any(f"{q}{plain}{e}" in low for q, e in (('"', '"'), ("“", "”"), ("'", "'"), ("«", "»")))
+    return (len(plain.split()) >= 2 and plain in low) or quoted or f"#{slug}" in low
 
 
 def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, workers: int = 6, log=print,
@@ -468,6 +530,9 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
         b["flags"] = fl
         if b["kind"] not in ("prose", "list", "heading"):
             continue
+        if b["kind"] == "heading" and _heading_referenced(_body(b)[1], text[:b["start"]] + text[b["end"]:]):
+            b["referenced"] = True
+            continue
         b["house"] = house_tells(_body(b)[1], b["kind"])
         b["typos"] = [t for t in tys if re.search(rf"(?<!\w){re.escape(t['word'])}(?!\w)", b["text"])]
         strong = [f for f in fl if f["source"] != "style"]  # lists and headings: rule notes alone are not enough
@@ -484,7 +549,8 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
             ty = b.get("typos") or []
             x = {"i": b["i"], "before": b["text"], "after": fix_typos(b["text"], ty) if ty else b["text"],
                  "status": "kept", "cost": 0.0, "typos": ty,
-                 "reason": ("no tells" + (", typos fixed" if ty else "")) if b["kind"] in ("prose", "list", "heading") else b["kind"]}
+                 "reason": ("heading referenced elsewhere" if b.get("referenced") else
+                            ("no tells" + (", typos fixed" if ty else "")) if b["kind"] in ("prose", "list", "heading") else b["kind"])}
         elif x["status"] == "fallback" and b.get("typos"):
             x["after"] = fix_typos(x["after"], b["typos"])
         pars.append({**x, "kind": b["kind"]})
@@ -510,7 +576,8 @@ def summary(res: dict) -> str:
               f"{p['score_after_nc']:.2f})" if "score_before" in p else "")
         info = p.get("info")
         inf = (f"; info: {info['kept']}/{info['n']} units kept, {len(info['added'])} added" if info else "")
-        L.append(f"== p{p['i'] + 1} ({p['kind']}): {p['status']}{' (' + p['reason'] + ')' if p.get('reason') else ''}{sc}{inf}")
+        mode = f" [{p['mode']}]" if p.get("mode") else ""
+        L.append(f"== p{p['i'] + 1} ({p['kind']}): {p['status']}{mode}{' (' + p['reason'] + ')' if p.get('reason') else ''}{sc}{inf}")
         if p["status"] in ("rewritten", "dropped", "fallback"):
             L += [f"  - {p['before']}", f"  + {p['after']}",
                   f"    words changed {fx.words_changed(p['before'], p['after']):.0f}%"]

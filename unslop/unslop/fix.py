@@ -102,7 +102,7 @@ def run_claude(system: str, user: str, model: str | None = None, timeout: int = 
     return {"fixes": fixes, **{k: r[k] for k in ("cost", "sec", "model")}}
 
 
-def run_claude_json(system: str, user: str, model: str | None = None, timeout: int = 600) -> dict:
+def run_claude_json(system: str, user: str, model: str | None = None, timeout: int = 300) -> dict:
     """run_claude_json_once, retried when the answer isn't parseable JSON (seen on write-v4 rule-of-100) or when
     concurrent `claude -p` runs corrupted ~/.claude.json (the CLI restores it from a backup; seen on the scale run)."""
     for attempt in range(4):
@@ -110,7 +110,7 @@ def run_claude_json(system: str, user: str, model: str | None = None, timeout: i
             return run_claude_json_once(system, user, model, timeout)
         except RuntimeError as ex:
             msg = str(ex)
-            if attempt == 3 or not ("could not parse" in msg or "is corrupted" in msg):
+            if attempt == 3 or not ("could not parse" in msg or "is corrupted" in msg or "timed out" in msg):
                 raise
             time.sleep(2 + 3 * attempt + random.random() * 3)
 
@@ -128,7 +128,10 @@ def run_claude_json_once(system: str, user: str, model: str | None = None, timeo
         if model:
             cmd += ["--model", model]
         t0 = time.time()
-        p = subprocess.run(cmd, input=user.encode("utf-8"), capture_output=True, cwd=tmp, timeout=timeout)
+        try:
+            p = subprocess.run(cmd, input=user.encode("utf-8"), capture_output=True, cwd=tmp, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"claude -p timed out after {timeout}s")
         sec = time.time() - t0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
