@@ -131,20 +131,21 @@ Three systems: v3, v2 (with the same new punctuation and stylint gates) and Clau
 
 | Pair | Set | Overall | More natural | Keeps information better | Items lost (judge's lists) |
 |---|---|---|---|---|---|
-| v3 vs v2 | dev, 20 | 13-2-5 | 13-2-5 | 2-0-18 | 6 / 9 |
-| v3 vs v2 | held-out, 10 | 6-1-3 | 6-1-3 | 1-0-9 | 6 / 5 |
-| v3 vs humanizer | dev, 20 | 8-11-1 | 2-16-2 | 14-0-6 | 7 / 66 |
-| v3 vs humanizer | held-out, 10 | 3-6-1 | 1-7-2 | 4-3-3 | 6 / 19 |
+| v3 vs v2 | dev, 20 | 13-2-5 | 13-2-5 | 2-0-18 | 10 / 6 |
+| v3 vs v2 | held-out, 10 | 7-1-2 | 7-1-2 | 2-0-8 | 3 / 3 |
+| v3 vs humanizer | dev, 20 | 11-7-2 | 3-14-3 | 14-0-6 | 11 / 64 |
+| v3 vs humanizer | held-out, 10 | 4-6-0 | 3-7-0 | 5-1-4 | 7 / 23 |
 | v2 vs humanizer | dev, 20 | 4-15-1 | 2-17-1 | 14-0-6 | 9 / 73 |
 | v2 vs humanizer | held-out, 10 | 2-7-1 | 1-7-2 | 5-3-2 | 6 / 20 |
 
-Each cell is wins of the first system, wins of the second, ties.
+Each cell is wins of the first system, wins of the second, ties. v3 is the code at commit `5256100`.
 
 - v3 beats v2 on both sets and keeps the same information. That is why it is the default.
-- v3 still loses to the humanizer overall. The humanizer reads more natural in 23 of 30 texts and drops information to get there.
+- Against the humanizer v3 is about level overall: it wins the dev set and loses the held-out set (15-13-2 over the 30 texts). An earlier measurement of v3, three small fixes before, gave 8-11-1 and 3-6-1, and the two v3 runs tie each other 7-7-6 on the dev set. So about 3 texts of swing is noise.
+- The humanizer reads more natural in 21 of 30 texts and drops information to get there.
 - New stylint findings on the dev set: v3 2, v2 4, humanizer 39 (in 13 of 20 texts).
-- The detector did not move: median 0.769 for the originals, 0.708 for v3, 0.753 for v2, 0.864 for the humanizer. No text is below 0.2 and the median credited gain is 0.000 for every system.
-- v3 costs more: about $1.50 of Claude per text against $1.20 for v2 on the dev set, and 3-5 minutes per 400-word text.
+- The detector did not move: median 0.769 for the originals, 0.719 for v3, 0.753 for v2, 0.864 for the humanizer. No text is below 0.2.
+- v3 costs more: about $1.70 of Claude per text against $1.20 for v2 on the dev set, and 3-4 minutes per 400-word text.
 - The first v3 cut, without the read-through, lost to v2 7-10-3: its sentences were stiffer than the originals.
 
 Caveats: the judge, the writers and the read-through editor are the same Claude model, the sets are small, and Alexey has not reviewed the outputs.
@@ -153,7 +154,7 @@ Known gaps of `rewrite`:
 
 - It keeps blocks 1:1, so a text built as label-plus-paragraph or with a generic closer keeps that shape. The humanizer wins on those.
 - Short posts that people already edited barely change.
-- A repair can join two sentences with "so" or "because" and so claim a cause the original doesn't state. The judge now counts that as an addition (changed after the evaluation, checked on one case only).
+- A repair can join two sentences with "so" or "because" and so claim a cause the original doesn't state. The judge now counts that as an addition. The pairwise judge still lists 3 invented items for v3 on the held-out set.
 - Terse reference notes (a source list) get padded into full sentences.
 - Alexey's own marked tells: the tells he marked in reviews (`merged_from: alexey-review:...` in the catalog) always go into the rewrite and read-through prompts. On the 3 posts his gold marks come from, 4 of 9 marked spans are still verbatim after a rewrite (6 of 9 before this was wired in). Platform framing ("a Lightning Lesson on Maven") stays, because the information gate treats it as information; there is no pre-clean step yet.
 - The stylint gate enforces `choppy-rhythm` and `long-sentence`, which are open decisions in `catalog/README.md`. Its repairs sometimes make a sentence stiffer.

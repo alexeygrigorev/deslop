@@ -111,11 +111,11 @@ Direction (Alexey, 2026-12-25): continue on the tool line (`unslop`), not the tr
 
 | Blind judge (Claude), overall | Dev set, 20 texts | Held-out set, 10 texts |
 |---|---|---|
-| v3 vs v2 | 13-2-5 | 6-1-3 |
-| v3 vs Claude + humanizer | 8-11-1 | 3-6-1 |
+| v3 vs v2 | 13-2-5 | 7-1-2 |
+| v3 vs Claude + humanizer | 11-7-2 | 4-6-0 |
 | v2 vs Claude + humanizer | 4-15-1 | 2-7-1 |
 
-v3 beats v2 and keeps information as well as v2 (judge's lists: 7 items lost on the dev set against 66 for the humanizer). It does not beat the humanizer: the humanizer reads more natural in 23 of 30 texts. The detector score did not move for any system (no text below 0.2). The 20-text set of 2026-12-12 was only on the laptop, so both sets are new, drawn from the frontier drafts, pipeline posts and long articles on pgx2.
+Numbers are for commit `5256100`. v3 beats v2 and keeps information as well as v2 (judge's lists: 11 items lost on the dev set against 64 for the humanizer). Against the humanizer it is about level overall (15-13-2 over the 30 texts; an earlier v3 run gave 11-17-2, and two v3 runs differ by about 3 texts). The humanizer still reads more natural in 21 of 30 texts. The detector score did not move for any system (no text below 0.2). The 20-text set of 2026-12-12 was only on the laptop, so both sets are new, drawn from the frontier drafts, pipeline posts and long articles on pgx2.
 
 Where it runs now: this repo cloned on hetzner, `claude -p` with the CLI login there, detector and stylint over `ssh pgx2` (`unslop-srv`, port 8010). The base Qwen sampler (pgx2:8006, container `deslop-vllm-fixable`) was down during this work, so `check` gave local-score and rule flags without gain flags.
 

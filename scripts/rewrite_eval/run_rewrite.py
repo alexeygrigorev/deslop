@@ -1,7 +1,7 @@
 """Run `unslop rewrite --version V` over the eval set, one text at a time (skips finished ones).
 
-Usage: python scripts/rewrite_eval/run_rewrite.py OUT_DIR --version v3 [--lane 0 --lanes 2] [--workers 5]
-Writes OUT_DIR/<version>/<slug>.md, .json and .log.
+Usage: python scripts/rewrite_eval/run_rewrite.py OUT_DIR --version v3 [--lane 0 --lanes 2] [--workers 5] [--name v3h]
+Writes OUT_DIR/<name or version>/<slug>.md, .json and .log.
 """
 import argparse
 import json
@@ -20,10 +20,11 @@ def main():
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--lanes", type=int, default=1)
     ap.add_argument("--workers", type=int, default=5)
+    ap.add_argument("--name", help="output folder name (default: the version), e.g. v3h for a rerun at a later commit")
     a = ap.parse_args()
     out = Path(a.out).resolve()
     rows = [json.loads(l) for l in open(out / "set.jsonl", encoding="utf-8")]
-    dst = out / a.version
+    dst = out / (a.name or a.version)
     dst.mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "__PYVENV_LAUNCHER__")}
     for n, r in enumerate(rows):
