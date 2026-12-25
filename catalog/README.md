@@ -44,19 +44,19 @@ Fields added on top of `SCHEMA.md`:
 
 | category | what it covers | tells | regex / stylint | llm-prompt | detector-only | manual | training rows |
 |---|---|---|---|---|---|---|---|
-| vocabulary | banned words, idioms, stock phrases | 173 | 156 | 16 | 0 | 1 | 83 |
-| framing-meta | signposting, throat-clearing, evaluative lead-ins, process leaks | 96 | 80 | 13 | 0 | 3 | 112 |
-| hype-register | hype, puffery, announcement register, inflated intensity | 63 | 54 | 7 | 0 | 2 | 34 |
-| sentence-construction | abstract or inanimate subjects, nominalizations, passive, vague pointers | 45 | 22 | 22 | 0 | 1 | 107 |
-| rhetorical-pattern | not-X-but-Y, mirrored pairs, triads, clefts, staged reveals, rhetorical questions | 38 | 25 | 12 | 0 | 1 | 86 |
-| formatting-punctuation | dashes, quotes, bold, emoji, tables, links, code blocks | 30 | 23 | 6 | 0 | 1 | 33 |
-| content-fabrication | invented or unsourced facts, contradictions, lost reasons, no position | 30 | 3 | 19 | 0 | 8 | 22 |
-| structure-headings | headings, sections, lists and lead-ins, templates, landing-page design | 25 | 9 | 8 | 0 | 8 | 24 |
+| vocabulary | banned words, idioms, stock phrases | 174 | 157 | 16 | 0 | 1 | 83 |
+| framing-meta | signposting, throat-clearing, evaluative lead-ins, process leaks | 100 | 83 | 14 | 0 | 3 | 112 |
+| hype-register | hype, puffery, announcement register, inflated intensity | 65 | 56 | 7 | 0 | 2 | 34 |
+| rhetorical-pattern | not-X-but-Y, mirrored pairs, triads, clefts, staged reveals, rhetorical questions | 47 | 28 | 18 | 0 | 1 | 86 |
+| sentence-construction | abstract or inanimate subjects, nominalizations, passive, vague pointers | 46 | 23 | 22 | 0 | 1 | 107 |
+| content-fabrication | invented or unsourced facts, contradictions, lost reasons, no position | 34 | 5 | 21 | 0 | 8 | 22 |
+| formatting-punctuation | dashes, quotes, bold, emoji, tables, links, code blocks | 32 | 25 | 6 | 0 | 1 | 33 |
+| structure-headings | headings, sections, lists and lead-ins, templates, landing-page design | 27 | 9 | 9 | 0 | 9 | 24 |
 | rhythm | sentence and paragraph length, fragments, uniformity, density | 13 | 9 | 2 | 2 | 0 | 22 |
-| voice-register | stiffness, third person, corporate "we", sanded voice, the slop score | 11 | 4 | 4 | 0 | 3 | 22 |
-| **total** | | **524** | **385** | **109** | **2** | **28** | **545** |
+| voice-register | stiffness, third person, corporate "we", sanded voice, the slop score | 13 | 6 | 4 | 0 | 3 | 22 |
+| **total** | | **551** | **401** | **119** | **2** | **29** | **545** |
 
-The detect columns count each tell's first method: `regex` and `stylint:*` go to regex/stylint, `detector` goes to detector-only. Scope counts: 472 articles, 63 pages, 53 posts, 49 emails, 24 all.
+The detect columns count each tell's first method: `regex` and `stylint:*` go to regex/stylint, `detector` goes to detector-only. Scope counts: 480 articles, 69 pages, 61 posts, 55 emails, 38 all. Counted from `tells.yaml` on 2026-12-25; the training rows were cut at the 524-tell merge and do not cover tells added later.
 
 ## Conflicts that need Alexey's decision
 
