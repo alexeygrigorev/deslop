@@ -148,9 +148,17 @@ def house_tells(text: str, kind: str = "prose") -> list[str]:
     return names
 
 
+def _inline_emoji(seg: str, m) -> bool:
+    """An emoji between two words on one line ("a 👍 reaction on 61% of answers", "react with 🚩 to report it"). It may
+    stand for a word, so deleting it can lose information (both cases lost it in the 2026-12-25 eval). strip_format
+    leaves it in: the rewriter and the information judge see it and decide."""
+    return bool(re.search(r"\w $", seg[:m.start()]) and re.match(r" \w", seg[m.end():]))
+
+
 def strip_format(text: str, bullets: bool = False) -> str:
     """Remove bold/italic markers and decorative emoji outside code and URLs. bullets: an emoji at the start of a line
-    becomes "- " (an emoji list becomes a plain list). Changes no words."""
+    becomes "- " (an emoji list becomes a plain list). An emoji between two words stays (_inline_emoji). Changes no
+    words."""
     out, pos = [], 0
     for a, b in fx._prose_spans(text):
         out.append(text[pos:a])
@@ -161,7 +169,7 @@ def strip_format(text: str, bullets: bool = False) -> str:
         seg = re.sub(r"(?<!\w)__([^_\n]+?)__(?!\w)", r"\1", seg)
         seg = re.sub(r"(?<![\w*])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\w*])", r"\1", seg)
         seg = re.sub(r"(?<![\w_/])_(?![\s_])([^_\n]+?)(?<![\s_])_(?![\w_])", r"\1", seg)
-        seg = EMOJI_RE.sub("", seg)
+        seg = EMOJI_RE.sub(lambda m: m.group(0) if _inline_emoji(seg, m) else "", seg)
         out.append(seg)
         pos = b
     out.append(text[pos:])
@@ -201,7 +209,7 @@ Keep (a strict judge checks every unit of information, both ways):
 - Links, inline code, @handles, hashtags and placeholders like [link] exactly as they are.
 
 Remove or change:
-- Formatting: no bold, no italics, no emoji (decorative, as bullets or as numbers like 1️⃣), no arrows as punctuation. A bold label ("**What I've learned:**") becomes a plain lead line ("A few things I've learned:").
+- Formatting: no bold, no italics, no emoji (decorative, as bullets or as numbers like 1️⃣), no arrows as punctuation. An emoji the sentence needs, because it stands for a word or is the thing being named ("a 👍 reaction", "react with 🚩"), is information: keep it or write the word for it. A bold label ("**What I've learned:**") becomes a plain lead line ("A few things I've learned:").
 - Staging that carries no information: "Let me explain.", "Here's the thing:", "Here's what I learned", "Here's my setup", "The truth is", "The truth here is", "It turns out", "The result?", "The interesting thing is", teasers of what comes next, a bold one-line summary in front of the explanation. Say the point directly. If the whole block is staging with no information (for example only "Let me explain."), answer with an empty paragraph "".
 - Rhetorical question plus answer ("Cost? Zero.", "Who is it for?", "The catch? It's slow."): state it plainly ("It costs nothing.", "The course is for..."). A real question to the reader (asking for comments, or whether a video would be useful) stays a question or becomes a plain request.
 - Hype and marketing register (game-changer, superpower, unlock, seamless, powerful, amazing, journey, changed everything, no fluff, this is your sign), slogans, tidy contrasts ("not X, but Y", "X isn't A. It's B."), lists of three added for rhythm, generic closers and morals. Keep the underlying claim, drop the packaging.
@@ -246,7 +254,7 @@ JUDGE = """You check whether a REWRITE of a paragraph keeps exactly the informat
 Step 1. Split the ORIGINAL into atomic information units: each fact, claim, event, number, date, price, name, product, link, technical term, example, list item, reason or cause, result, opinion or judgment, plan, condition, contrast, request to the reader, and each qualifier or hedge that limits a claim ("roughly", "most", "may", "still", "only", "for years", "I think"). Each qualifier or intensifier that carries meaning is its own unit ("critically", "quietly", "real", "first-hand", "huge", "almost", "never", "fully", "completely"). Each opinion and punchline is a unit for the point it makes ("Isolation is everything" = separate worktrees matter most; "Being pragmatic beats being dogmatic" = the reason for a choice). A compound sentence gives several units.
 Step 2. For each unit say if the REWRITE states it with the same meaning: "kept"; "lost" (missing); "changed" (different meaning, actor, number, a weaker or stronger claim, a lost or added hedge, more general or more specific).
 Step 3. List everything the REWRITE says that the ORIGINAL does not: an added detail, reason, consequence, example, opinion, hedge or summary. Rewording, reordering, splitting or merging sentences, contractions and dropping staging are fine.
-Information is what a reader learns, not how it is said. Tone, irony, drama, emphasis, formatting (bold, emoji, bullets) and rhetorical form are not information. Staging that only announces or frames ("Let me explain.", "Here's how.", "Here's what I learned:", "Here's my setup:", "It turns out", "The interesting thing is", "The bigger lesson?", "Of course,") is not information, and neither are list enumeration ("first", "a few") or filler adverbs used for emphasis only ("simply", "really", "honestly", "actually", "just" when it doesn't mean "recently" or "only"). Hype is not information either: for "X changed everything", "X is a superpower", "X is a game-changer", "X is everything" the unit is the plain point (X made a big difference, X is very useful, X matters most), and a plain statement of that point is kept; never require the hype's strength or wording back. A qualifier or intensifier that changes what is claimed is information ("critically lacking", "quietly", "real practitioners", "first-hand", "never", "most", "only"). An empty REWRITE is fine when the ORIGINAL is only staging. A rhetorical question counts only for the claim it implies ("Cost? Zero." implies "it costs nothing", and a plain statement of that keeps it). A fixed typo is not a change. Saying plainly what the ORIGINAL clearly implies is kept, not added. An opinion or punchline counts as kept when the rewrite makes the same point in plain words. Do flag real changes of meaning, however small.
+Information is what a reader learns, not how it is said. Tone, irony, drama, emphasis, formatting (bold, decorative emoji, bullets) and rhetorical form are not information. An emoji that stands for a word or is the thing being named ("a 👍 reaction", "react with 🚩") is information: it is kept when the rewrite has the emoji or the word for it. Staging that only announces or frames ("Let me explain.", "Here's how.", "Here's what I learned:", "Here's my setup:", "It turns out", "The interesting thing is", "The bigger lesson?", "Of course,") is not information, and neither are list enumeration ("first", "a few") or filler adverbs used for emphasis only ("simply", "really", "honestly", "actually", "just" when it doesn't mean "recently" or "only"). Hype is not information either: for "X changed everything", "X is a superpower", "X is a game-changer", "X is everything" the unit is the plain point (X made a big difference, X is very useful, X matters most), and a plain statement of that point is kept; never require the hype's strength or wording back. A qualifier or intensifier that changes what is claimed is information ("critically lacking", "quietly", "real practitioners", "first-hand", "never", "most", "only"). An empty REWRITE is fine when the ORIGINAL is only staging. A rhetorical question counts only for the claim it implies ("Cost? Zero." implies "it costs nothing", and a plain statement of that keeps it). A fixed typo is not a change. Saying plainly what the ORIGINAL clearly implies is kept, not added. An opinion or punchline counts as kept when the rewrite makes the same point in plain words. Do flag real changes of meaning, however small.
 
 Answer with JSON only, no code fence: {"units": [{"unit": "<short>", "status": "kept|lost|changed", "note": "<for lost or changed: what the rewrite says instead>"}], "added": [{"text": "<words from the rewrite>", "why": "<why it is new>"}]}"""
 
