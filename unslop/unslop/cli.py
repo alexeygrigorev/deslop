@@ -51,6 +51,8 @@ def main(argv=None):
         if name == "rewrite":
             p.add_argument("--kind", choices=["article", "post"], help="what the text is (default: article if > 400 words or it has headings)")
             p.add_argument("--workers", type=int, default=6, help="paragraphs rewritten in parallel")
+            p.add_argument("--version", choices=sorted(rw.VERSIONS), default=rw.DEFAULT_VERSION,
+                           help="v3: bold rewrite + information repair loop (default); v2: conservative rewrite")
         if name == "write":
             p.add_argument("--kind", choices=list(wr.KINDS), default="linkedin")
             p.add_argument("--brief", help="what the post should do, in a sentence")
@@ -101,7 +103,7 @@ def main(argv=None):
 def _rewrite(a, text, t0):
     log = (lambda m: print(m, file=sys.stderr, flush=True))
     kind = {"article": "article", "post": "social media post"}.get(a.kind)
-    r = rw.rewrite(text, a.model, kind, a.workers, log=log, report=_analyze(a, text))
+    r = rw.rewrite(text, a.model, kind, a.workers, log=log, report=_analyze(a, text), version=a.version)
     r["total_sec"] = round(time.time() - t0, 1)
     out = a.out or ("unslop-rewrite.md" if a.file == "-" else str(Path(a.file).with_suffix("")) + ".rewrite.md")
     Path(out).parent.mkdir(parents=True, exist_ok=True)

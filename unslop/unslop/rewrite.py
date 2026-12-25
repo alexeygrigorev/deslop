@@ -24,24 +24,41 @@ Each selected block goes through:
    recheck; if it still fails, the original stays, with only its bold/italic markers and emoji removed (no words
    change, so no information can be lost).
 
-v3 (2026-12-12, after the v2 blind judge: humanizer 11, v2 7, tie 2; natural humanizer 13, tie 7, v2 0, "stays stiff
-and close to the original", keeps clichés like "Isolation is everything", "it just works"): bold rewrite + information
-repair. Same paragraph selection as v2. Each selected block goes through:
+v3 (started 2026-12-12 after the v2 blind judge: humanizer 11, v2 7, tie 2; natural humanizer 13, tie 7, v2 0, "stays
+stiff and close to the original"; finished and evaluated 2026-12-25): bold rewrite + information repair loop. Same
+paragraph selection as v2. Each selected block goes through:
 
 1. bold rewrite: Claude writes the block fresh for natural prose (restructure, merge or split sentences within the
    block, cut clichés, slogans and filler, plain words, varied rhythm, Alexey's voice), told not to copy the original's
    phrasing, but to keep every unit of information;
 2. the v2 deterministic gates (one retry) and the house style + grammar passes;
-3. information diff: the strict judge lists every fact, number, name, link, date, meaningful qualifier or intensifier
-   ("critically", "quietly", "real", "first-hand"), opinion and punchline of the original as kept/lost/changed, and
-   lists what the rewrite adds;
-4. repair: a minimal edit that weaves each lost unit back in the rewrite's own style (not by pasting the original
-   sentence) and removes additions, then the diff again; up to 2 rounds;
-5. if still lossy: the v2 conservative rewrite of that block (same gates, judge and repairs), then the original with
-   formatting stripped.
+3. information diff, both directions: the strict judge lists every fact, number, name, link, date, meaningful
+   qualifier or intensifier, opinion and punchline of the original as kept/lost/changed, and lists what the rewrite
+   adds. In v3 the judge sees the previous paragraphs as read-only context, so "The answer was no" and "We weren't
+   getting that value" count as the same unit;
+4. repair loop: a minimal edit that weaves each lost unit back in the rewrite's own style (not by pasting the original
+   sentence) and removes additions, then the gates and the diff again, until the diff is clean or MAX_REPAIRS rounds
+   are used (3 in v3). A repair that makes the diff worse is not adopted;
+5. punctuation gate: a rewrite with the same words as the original gets no credit. If only commas differ, the original
+   stays; if it only removes house-style punctuation (dashes, semicolons), it is kept but marked `punct_only`;
+6. stylint gate (after all blocks are done, on the whole text): a block may not have more stylint findings of a tag
+   than its original had. A block that does gets up to STYLE_REPAIRS minimal style repairs, each rechecked by the
+   deterministic gates, the information diff and stylint;
+7. if a block still fails: the v2 conservative rewrite of that block (same gates, judge, repairs and stylint gate),
+   then the original with formatting stripped;
+8. read-through (v3 only, added 2026-12-25 after the first v3 cut lost 7-10-3 to v2 on stiff sentences, padded
+   lead-ins, orphaned label lines and voice switches): an editor call reads the whole rewritten text next to the
+   original and lists the blocks where a reader would stumble (a sentence that got worse than its original, a line
+   that no longer fits, an inconsistency between blocks, an AI tell that is still there). Each listed block gets one
+   targeted repair, which may put a plain original sentence back, and is adopted only if it passes the deterministic
+   gates, the information diff and the stylint gate. Up to READ_ROUNDS rounds.
 A heading whose text other parts of the document refer to (by name or #anchor) is not renamed.
 
-The detector score of each paragraph (as written and with commas stripped) is reported, never optimized.
+`version="v2"` runs only the conservative path with 2 repairs and no judge context, as on 2026-12-12; the punctuation
+and stylint gates apply to both versions.
+
+The detector score of each paragraph (as written and with commas stripped) is reported, never optimized. A score gain
+is credited only when it holds with commas stripped too, and never for a punctuation-only rewrite (`credited`).
 """
 from __future__ import annotations
 
@@ -52,8 +69,16 @@ import fixable
 from common import same_fact_present
 
 from . import check as chk
-from . import commas, tells
+from . import commas, remote, tells
 from . import fix as fx
+
+VERSIONS = {"v3": ("bold", "conservative"), "v2": ("conservative",)}  # rewrite paths tried in order
+DEFAULT_VERSION = "v3"
+MAX_REPAIRS = {"v3": 3, "v2": 2}  # information repair rounds per path
+STYLE_REPAIRS = 2                 # stylint repair rounds per block
+READ_ROUNDS = {"v3": 2, "v2": 0}  # document read-through rounds (editor call + targeted block repairs)
+# stylint tags whose advice contradicts a paragraph rewrite (it asks for a bullet list where the role rule forbids one)
+STYLINT_IGNORE = {"long-list-likely"}
 
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 LIST_RE = re.compile(r"^\s*(?:[-*+•]\s+|\d+[.)]\s+)")
@@ -200,7 +225,10 @@ Answer with JSON only, no code fence: {{"tells": ["<what read as AI, a few words
 # v3: the same keep/remove rules, but the block is written fresh instead of edited
 _V2_READ = RULES[RULES.index("How it should read:"):RULES.index("Same language, same person")]
 BOLD_READ = """How it should read (this is a rewrite, not an edit):
-- Write the block fresh, the way Alexey would tell it to a colleague at the next desk. Do not copy the original's sentences or phrasing: restructure them, merge or split sentences, reorder within the block when it reads better. Reuse the original's words only for names, technical terms, numbers and short plain facts (a plain list item like "One window per agent task" can stay).
+- Write the parts that read like AI fresh, the way Alexey would tell it to a colleague at the next desk. Do not copy their sentences or phrasing: restructure them, merge or split sentences, reorder within the block when it reads better.
+- A sentence that is already plain, short and direct stays as it is: a plain fact, a date or deadline, an instruction, a link line, a plain list item ("One window per agent task"). Changing it only makes it wordier. Never pad: no added lead-in or label line ("To create the app, do the following:", "A few tips:"), no "You can find X here" around a link, no connective the block doesn't need.
+- Every sentence you write must read at least as well as the one it replaces. Don't chop a flowing sentence into short stiff ones, and don't glue clauses together without the comma or the connective a reader needs.
+- Keep the voice of the original: if it says "we", don't switch to "I".
 - Cut clichés, slogans and stock phrases and say the claim behind them in plain, specific words: "Isolation is everything" -> separate worktrees matter most; "With them, it just works" -> with them the agents don't get in each other's way; "This may sound familiar." -> drop it or state the situation; "X is a superpower", "changed everything", "the real bottleneck", "game-changer", "the catch", "the bigger lesson", "beats". The point stays, the packaging goes.
 - Drop sentences that only restate the previous one, announce what comes next or wrap up with a moral, but move any information they carry into another sentence.
 - Natural rhythm: vary sentence length, a longer sentence with a clause next to a short one. No choppy fragments, no telegraph style, no tidy parallel structures. Full sentences with articles and pronouns.
@@ -224,6 +252,29 @@ Answer with JSON only, no code fence: {"units": [{"unit": "<short>", "status": "
 
 REPAIR = """You fix a REWRITE of a paragraph so it keeps exactly the information of the ORIGINAL. A judge found problems: units of the ORIGINAL that the rewrite lost or changed, and things the rewrite added. Edit the REWRITE minimally: put each lost or changed unit back with the ORIGINAL's meaning and strength, and remove each addition. Leave the rest of the REWRITE as it is. Weave each unit back naturally in the rewrite's own style and wording: a word, a clause or a short sentence where it fits. Never paste the ORIGINAL's sentence back, and never bring back its clichés, slogans, staging, hype, bold, emoji, dashes or semicolons; a slogan comes back as the plain point it makes. Never add markdown. Contractions and the light comma style stay. If the rewrite is a list, keep it a list with the same markers.
 Answer with JSON only, no code fence: {"paragraph": "<the fixed rewrite>"}"""
+
+STYLE_REPAIR = """You fix style problems in a REWRITE of a paragraph by Alexey Grigorev. A linter found problems in the REWRITE that the ORIGINAL paragraph did not have. Edit the REWRITE minimally so each listed problem is gone: reword or restructure the sentence the finding points at, following the linter's advice where it fits (never turn prose into a bullet list, never add markdown or headings). The information must not change: every fact, number, name, link, qualifier, opinion and request stays, at the same strength, and nothing is added. Leave the other sentences as they are. No dashes as punctuation, no semicolons, no filler words, contractions stay. If the rewrite is a list, keep it a list with the same markers and items.
+Answer with JSON only, no code fence: {"paragraph": "<the fixed rewrite>"}"""
+
+READ = """You are the editor doing the last read of a REWRITE before it is published. The ORIGINAL was drafted with AI. The REWRITE went through it block by block (paragraphs, lists, headings; the blocks carry the same numbers in both) to make it read like a person wrote it, keeping all the information. Because it was done block by block, some blocks came out worse than they should. Find them.
+
+List a block of the REWRITE when a reader would stumble there:
+- a sentence that is worse than its ORIGINAL counterpart or reads badly: stiff, clumsy, wordier with nothing gained, chopped into short stiff sentences, a run-on, clauses glued together without the comma or connective they need, the same word or opening repeated, an unnatural word order. When the ORIGINAL sentence was plain and fine, say so: the fix is to put it back;
+- padding: a lead-in or label line the ORIGINAL doesn't have ("To create the app, do the following:"), filler around a link ("You can find X here:"), a lead-in that repeats the sentence before it;
+- a line that no longer fits: a former heading or bold label that became a stray sentence, a label line followed by another label line, "Second," with no "First", a reference to something the rewrite removed;
+- an inconsistency between blocks: the voice switches (we, then I), headings or list items styled differently from their siblings, the same thing said in two blocks;
+- an AI tell that is still there: staging ("Here's the thing", "The short answer"), a rhetorical question with its answer, a slogan or tidy contrast ("not X, but Y", "incredibly valuable and incredibly hard"), hype, a list of three for rhythm, a generic closer or moral, an em dash, bold or emoji.
+Do not list information problems and never ask to cut information: every fact, number, name, link, qualifier, opinion and request must stay. Do not list a block that is fine, and do not ask for changes of taste. Blocks marked (fixed) are code, tables, quotes or links and cannot change.
+
+Answer with JSON only, no code fence: {"blocks": [{"n": <block number>, "quote": "<the words in the REWRITE>", "problem": "<what is wrong, a few words>", "fix": "<what to do, one short instruction>"}]}"""
+
+READ_REPAIR = """You fix one block of a REWRITE after the editor's last read. The ORIGINAL block was drafted with AI; the REWRITE block is its rewrite in plain prose by Alexey Grigorev's rules. The editor listed what still reads badly in the REWRITE block. Fix exactly those things and leave the rest of the block as it is.
+- When the editor says a sentence got worse than the ORIGINAL's and the ORIGINAL sentence is plain, use the ORIGINAL sentence (without bold, emoji or dashes).
+- Otherwise rewrite the sentence so it reads naturally: plain words, a normal word order, commas and connectives where a reader needs them.
+- Remove padding and stray lines the editor points at, but keep any information they carry by moving it into another sentence. If the whole block is a stray line with no information, answer with an empty paragraph "".
+- The information must not change: every fact, number, name, link, qualifier, opinion and request of the ORIGINAL block stays at the same strength, and nothing is added.
+- No bold, italics, emoji, dashes as punctuation, semicolons, markdown or filler words. Contractions stay. A list stays a list with the same markers and items. One block in, one block out (no blank lines).
+Answer with JSON only, no code fence: {"paragraph": "<the fixed block>"}"""
 
 
 # ---------------------------------------------------------------- blocks
@@ -379,8 +430,13 @@ def rewrite_call(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str,
     return str(r["data"].get("paragraph") or "").strip(), r["data"].get("tells", []), r.get("cost") or 0.0
 
 
-def judge(original: str, rewrite: str, model: str | None = None) -> tuple[dict, float]:
+def judge(original: str, rewrite: str, model: str | None = None, context: str = "") -> tuple[dict, float]:
+    """The information diff, both directions. context (v3): the paragraphs before this one, read-only."""
     user = f"ORIGINAL:\n<<<\n{original.strip()}\n>>>\n\nREWRITE:\n<<<\n{rewrite.strip() or '(empty)'}\n>>>"
+    if context.strip():
+        user = ("CONTEXT (the paragraphs before this one; not judged, both versions follow it. Use it only to resolve "
+                "what the paragraph refers to: when the ORIGINAL answers or points back to the context, a REWRITE that "
+                f"states the same thing explicitly keeps the unit and adds nothing):\n<<<\n{context.strip()}\n>>>\n\n" + user)
     r = fx.run_claude_json(JUDGE, user, model)
     units = [u for u in r["data"].get("units", []) if isinstance(u, dict)]
     added = [a for a in r["data"].get("added", []) if isinstance(a, dict)]
@@ -398,6 +454,71 @@ def repair(original: str, rewrite: str, j: dict, model: str | None = None) -> tu
     return str(r["data"].get("paragraph") or "").strip(), r.get("cost") or 0.0
 
 
+def style_repair(original: str, rewrite: str, findings: list[dict], model: str | None = None) -> tuple[str, float]:
+    probs = [f'- [{f["tag"]}] {f["message"]}' for f in findings]
+    user = (f"ORIGINAL:\n<<<\n{original.strip()}\n>>>\n\nREWRITE:\n<<<\n{rewrite.strip()}\n>>>\n\n"
+            "Linter findings in the REWRITE:\n" + "\n".join(probs))
+    r = fx.run_claude_json(STYLE_REPAIR, user, model)
+    return str(r["data"].get("paragraph") or "").strip(), r.get("cost") or 0.0
+
+
+# ---------------------------------------------------------------- punctuation gate
+
+_WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
+
+
+def _wordseq(s: str) -> list[str]:
+    return [w.lower().replace("’", "'") for w in _WORD_RE.findall(s)]
+
+
+def punct_only(old: str, new: str) -> str | None:
+    """"commas" when old and new have the same words and differ only in commas, "punct" when they have the same words
+    and differ in other punctuation too, None when the words differ. old: the original with formatting stripped."""
+    if _wordseq(old) != _wordseq(new):
+        return None
+    drop = lambda s: re.sub(r"\s+", " ", s.replace(",", "")).strip()
+    return "commas" if drop(old) == drop(new) else "punct"
+
+
+def credited(before: float, after: float, before_nc: float, after_nc: float, punct: bool = False) -> float:
+    """The score gain that counts: it must hold as written and with commas stripped, and the words must differ."""
+    return 0.0 if punct else round(max(0.0, min(before - after, before_nc - after_nc)), 4)
+
+
+# ---------------------------------------------------------------- stylint gate
+
+def _block_doc(parts: list[tuple[int, str]]) -> tuple[str, dict]:
+    """(text, {line number: block index}) for blocks joined by blank lines."""
+    line_of, ln = {}, 1
+    for i, t in parts:
+        n = t.count("\n") + 1
+        for k in range(n):
+            line_of[ln + k] = i
+        ln += n + 1
+    return "\n\n".join(t for _, t in parts), line_of
+
+
+def _by_block(findings: list[dict], line_of: dict) -> dict:
+    out = {}
+    for f in findings:
+        i = line_of.get(f["line"])
+        if i is not None and f["tag"] not in STYLINT_IGNORE:
+            out.setdefault(i, {}).setdefault(f["tag"], []).append(f)
+    return out
+
+
+def stylint_new(before: dict, afters: dict) -> dict:
+    """{block index: [findings]} for the blocks of the rewritten text that have more stylint findings of a tag than the
+    same block of the original (before: _by_block of the original). afters: {block index: text}; empty ones are left out."""
+    doc, line_of = _block_doc([(i, t) for i, t in sorted(afters.items()) if t.strip()])
+    new = {}
+    for i, tags in _by_block(remote.stylint(doc + "\n"), line_of).items():
+        for tag, fs in tags.items():
+            if len(fs) > len(before.get(i, {}).get(tag, [])):
+                new.setdefault(i, []).extend(fs)
+    return new
+
+
 def _passes(text: str, model: str | None, kind: str = "prose") -> tuple[str, float, list]:
     """House style + grammar. List markers are masked so "- " is not read as a dash."""
     if not text.strip():
@@ -413,11 +534,16 @@ def _passes(text: str, model: str | None, kind: str = "prose") -> tuple[str, flo
     return out, hs["cost"] + gp["cost"], [f for f in hs["fixes"] + gp["fixes"] if f.get("applied")]
 
 
+def _nprob(j: dict) -> int:
+    return len(j["bad"]) + len(j["added"])
+
+
 def _attempt(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str, model: str | None, clean: str, rest: str,
-             rec: dict, mode: str) -> tuple[str | None, dict | None, str]:
-    """One rewrite path (mode "bold" for v3, "conservative" for v2): rewrite, gates (one retry), house style + grammar,
-    information diff, up to 2 repairs with a new diff each. Returns (text, judge, reason): text None when the gates
-    failed; judge["ok"] False when information is still lost or added."""
+             rec: dict, mode: str, max_repairs: int = 2, ctx: str = "") -> tuple[str | None, dict | None, str]:
+    """One rewrite path (mode "bold" or "conservative"): rewrite, gates (one retry), house style + grammar, information
+    diff, then repairs with a new diff each until the diff is clean or max_repairs rounds are used. A repair that fails
+    the gates or makes the diff worse is not adopted. Returns (text, judge, reason): text None when the gates failed;
+    judge["ok"] False when information is still lost or added."""
     kind = b["kind"]
     tag = "" if mode == "bold" else "v2 "
 
@@ -442,10 +568,10 @@ def _attempt(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str, mod
     new, c, pf = _passes(new, model, kind)
     cost(c)
     rec["steps"].append({"step": f"{tag}house style + grammar", "text": new, "fixes": pf})
-    j, c = judge(clean, new, model)
+    j, c = judge(clean, new, model, ctx)
     cost(c)
     rec["steps"].append({"step": f"{tag}judge", "info": j})
-    for k in range(2):
+    for k in range(max_repairs):
         if j["ok"]:
             break
         fixed, c = repair(clean, new, j, model)
@@ -453,42 +579,59 @@ def _attempt(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str, mod
         fixed = strip_format(fixed)
         why = gates(clean, fixed, rest, kind)
         rec["steps"].append({"step": f"{tag}repair {k + 1}", "text": fixed, "gates": why})
-        if why:
+        if why or not fixed.strip():
             continue
         fixed, c, pf = _passes(fixed, model, kind)
         cost(c)
-        j2, c = judge(clean, fixed, model)
+        j2, c = judge(clean, fixed, model, ctx)
         cost(c)
-        rec["steps"].append({"step": f"{tag}judge {k + 2}", "info": j2})
-        new, j = fixed, j2
+        rec["steps"].append({"step": f"{tag}judge {k + 2}", "info": j2, "adopted": _nprob(j2) <= _nprob(j)})
+        if _nprob(j2) <= _nprob(j):
+            new, j = fixed, j2
+    rec["repairs"] = rec.get("repairs", 0) + sum(s["step"].startswith(f"{tag}repair") for s in rec["steps"])
     reason = "" if j["ok"] else (f"{tag}info: " + "; ".join([f'{u.get("status")} {u.get("unit")}' for u in j["bad"]]
                                                             + [f'added "{a.get("text")}"' for a in j["added"]]))
     return new, j, reason
 
 
-def one_paragraph(b: dict, bl: list[dict], text: str, flags: list[dict], doc_kind: str, model: str | None,
-                  log=None) -> dict:
-    """Rewrite one block: bold rewrite + repair, else the v2 conservative rewrite, else the original with formatting
-    stripped. Returns the paragraph record."""
+def _setup(b: dict, bl: list[dict], text: str) -> dict:
     rest = text[:b["start"]] + text[b["end"]:]
     prev, nxt = _ctx(bl, b["i"])
     prefix, body = _body(b)
     clean = strip_format(body, bullets=b["kind"] == "list")  # the original without formatting: gates, judge, fallback
-    fallback = prefix + clean
-    rec = {"i": b["i"], "before": b["text"], "house": b.get("house", []),
-           "flags": [{"text": f["text"], "why": f["why"], "source": f["source"], "gain": f["gain"]} for f in flags],
-           "steps": [], "cost": 0.0}
-    reasons = []
+    return {"rest": rest, "prev": prev, "nxt": nxt, "prefix": prefix, "clean": clean, "fallback": prefix + clean}
+
+
+def _accept(b: dict, rec: dict, su: dict, new: str, j: dict, mode: str, reasons: list[str]) -> dict:
+    """The record for a rewrite that passed the gates and the information diff, after the punctuation gate."""
+    rec["info"], rec["mode"] = j, mode
+    after = su["prefix"] + new if new.strip() else ""
+    why = {"reason": f"{'bold' if mode != 'bold' else 'first try'} failed: " + reasons[0]} if reasons else {}
+    if after.strip() == b["text"].strip():
+        return {**rec, "after": b["text"], "status": "unchanged", "reason": "same text"}
+    po = punct_only(su["clean"], new) if after else None
+    if po == "commas":  # the punctuation gate: a comma-only change is no rewrite
+        return {**rec, "after": su["fallback"], "status": "unchanged", "reason": "only commas changed: original kept"}
+    return {**rec, "after": after, "status": "rewritten" if after else "dropped", **why,
+            **({"punct_only": True} if po else {})}
+
+
+def one_paragraph(b: dict, bl: list[dict], text: str, flags: list[dict], doc_kind: str, model: str | None,
+                  log=None, version: str = DEFAULT_VERSION, modes: tuple | None = None, rec: dict | None = None) -> dict:
+    """Rewrite one block: the version's paths in order (v3: bold rewrite + repair loop, then the v2 conservative
+    rewrite; v2: conservative only), else the original with formatting stripped. Returns the paragraph record."""
+    su = _setup(b, bl, text)
+    rec = rec or {"i": b["i"], "before": b["text"], "house": b.get("house", []),
+                  "flags": [{"text": f["text"], "why": f["why"], "source": f["source"], "gain": f["gain"]} for f in flags],
+                  "steps": [], "cost": 0.0}
+    reasons = [rec.pop("_why")] if rec.get("_why") else []
+    ctx = su["prev"] if version == "v3" else ""
     try:
-        for mode in ("bold", "conservative"):
-            new, j, reason = _attempt(b, prev, nxt, flags, doc_kind, model, clean, rest, rec, mode)
+        for mode in (modes or VERSIONS[version]):
+            new, j, reason = _attempt(b, su["prev"], su["nxt"], flags, doc_kind, model, su["clean"], su["rest"], rec, mode,
+                                      MAX_REPAIRS[version], ctx)
             if new is not None and j and j["ok"]:
-                rec["info"], rec["mode"] = j, mode
-                after = prefix + new if new.strip() else ""
-                if after.strip() == b["text"].strip():
-                    return {**rec, "after": b["text"], "status": "unchanged", "reason": "same text"}
-                return {**rec, "after": after, "status": "rewritten" if after else "dropped",
-                        **({"reason": "bold failed: " + reasons[0]} if reasons else {})}
+                return _accept(b, rec, su, new, j, mode, reasons)
             if j:
                 rec["info"] = j
             reasons.append(reason)
@@ -497,8 +640,140 @@ def one_paragraph(b: dict, bl: list[dict], text: str, flags: list[dict], doc_kin
     finally:
         if log:
             log(f"  p{b['i'] + 1}: done")
-    return {**rec, "after": fallback, "status": "fallback", "fallback_changed": fallback.strip() != b["text"].strip(),
-            "reason": " | ".join(reasons)}
+    return {**rec, "after": su["fallback"], "status": "fallback",
+            "fallback_changed": su["fallback"].strip() != b["text"].strip(), "reason": " | ".join(reasons)}
+
+
+def style_fix(b: dict, p: dict, bl: list[dict], text: str, doc_kind: str, model: str | None, before: dict,
+              afters: dict, findings: list[dict], version: str, log=None) -> dict:
+    """The stylint gate for one rewritten block p that has new findings: up to STYLE_REPAIRS minimal style repairs,
+    each checked by the deterministic gates, the information diff and stylint again. If the block still has new
+    findings: the conservative path (v3 bold blocks only), with the same check and repairs; then the original with
+    formatting stripped. afters: {block index: current text} of the whole document. Returns the new record."""
+    su = _setup(b, bl, text)
+    ctx = su["prev"] if version == "v3" else ""
+    i, kind = b["i"], b["kind"]
+    tags = lambda fs: ", ".join(sorted({f["tag"] for f in fs}))
+    p = {**p, "stylint_new": [{"tag": f["tag"], "message": f["message"]} for f in findings]}
+
+    def repairs(p, findings):
+        cur = p["after"][len(su["prefix"]):] if su["prefix"] and p["after"].startswith(su["prefix"]) else p["after"]
+        for k in range(STYLE_REPAIRS):
+            fixed, c = style_repair(su["clean"], cur, findings, model)
+            p["cost"] += c
+            fixed = strip_format(fixed)
+            why = gates(su["clean"], fixed, su["rest"], kind)
+            step = {"step": f"style repair {k + 1}", "text": fixed, "gates": why, "findings": tags(findings)}
+            p["steps"].append(step)
+            if why or not fixed.strip() or punct_only(su["clean"], fixed) == "commas":
+                continue
+            j, c = judge(su["clean"], fixed, model, ctx)
+            p["cost"] += c
+            step["info"] = j
+            if not j["ok"]:
+                continue
+            left = stylint_new(before, {**afters, i: su["prefix"] + fixed}).get(i, [])
+            step["left"] = tags(left)
+            if not left:
+                return {**p, "after": su["prefix"] + fixed, "info": j, "style_repaired": True}, []
+            cur, findings = fixed, left
+        return None, findings
+
+    try:
+        done, left = repairs(p, findings)
+        if done:
+            return done
+        if p.get("mode") == "bold" and "conservative" in VERSIONS[version]:
+            rec = {k: p[k] for k in ("i", "before", "house", "flags", "steps", "cost", "stylint_new") if k in p}
+            rec["_why"] = f"new stylint findings ({tags(left)})"
+            q = one_paragraph(b, bl, text, b["flags"], doc_kind, model, None, version, ("conservative",), rec)
+            q["kind"] = p.get("kind", kind)
+            if q["status"] != "rewritten":
+                return q
+            left = stylint_new(before, {**afters, i: q["after"]}).get(i, [])
+            if not left:
+                return q
+            done, left = repairs(q, left)
+            if done:
+                return done
+            p = q
+    except (RuntimeError, remote.RemoteError) as ex:
+        left = [{"tag": f"error: {ex}"}]
+    finally:
+        if log:
+            log(f"  p{i + 1}: stylint gate done")
+    return {**{k: v for k, v in p.items() if k not in ("mode", "punct_only")}, "after": su["fallback"], "status": "fallback",
+            "fallback_changed": su["fallback"].strip() != b["text"].strip(),
+            "reason": f"new stylint findings: {tags(left)}"}
+
+
+def read_through(bl: list[dict], afters: dict, model: str | None = None) -> tuple[dict, float]:
+    """The editor's read of the whole rewritten text: {block index: [{quote, problem, fix}]} for editable blocks."""
+    edit = ("prose", "list", "heading")
+    tag = lambda b: "" if b["kind"] in edit and not b.get("referenced") else " (fixed)"
+    orig = "\n\n".join(f"[{b['i'] + 1}]{tag(b)} {b['text']}" for b in bl if b["kind"] != "empty")
+    new = "\n\n".join(f"[{b['i'] + 1}]{tag(b)} {afters[b['i']]}" for b in bl if b["kind"] != "empty" and afters[b["i"]].strip())
+    r = fx.run_claude_json(READ, f"ORIGINAL:\n<<<\n{orig}\n>>>\n\nREWRITE:\n<<<\n{new}\n>>>", model, timeout=600)
+    out = {}
+    for x in r["data"].get("blocks", []):
+        try:
+            i = int(x.get("n")) - 1
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if 0 <= i < len(bl) and bl[i]["kind"] in edit and not bl[i].get("referenced") and afters[i].strip():
+            out.setdefault(i, []).append({k: str(x.get(k) or "") for k in ("quote", "problem", "fix")})
+    return out, r.get("cost") or 0.0
+
+
+def read_fix(b: dict, p: dict, bl: list[dict], text: str, model: str | None, before: dict | None, afters: dict,
+             problems: list[dict], version: str, log=None) -> dict:
+    """One targeted repair of block p for the editor's findings. Adopted only if it passes the deterministic gates, the
+    information diff and (when before is given) the stylint gate; else the block stays as it was."""
+    su = _setup(b, bl, text)
+    i, kind = b["i"], b["kind"]
+    p = {**p, "steps": list(p.get("steps", [])), "cost": p.get("cost") or 0.0}
+    cur = p["after"][len(su["prefix"]):] if su["prefix"] and p["after"].startswith(su["prefix"]) else p["after"]
+    step = {"step": "read-through repair", "problems": problems}
+    p["steps"].append(step)
+    try:
+        prev = "\n\n".join([afters[x["i"]] for x in bl[:i] if afters[x["i"]].strip()][-2:])
+        nxt = next((afters[x["i"]] for x in bl[i + 1:] if afters[x["i"]].strip()), "")
+        user = []
+        if prev:
+            user += ["Blocks before it in the REWRITE (context only):", "<<<", prev, ">>>", ""]
+        if nxt:
+            user += ["Block after it in the REWRITE (context only):", "<<<", nxt, ">>>", ""]
+        user += ["ORIGINAL block:", "<<<", su["clean"], ">>>", "", "REWRITE block:", "<<<", cur, ">>>", "",
+                 "The editor's findings:"]
+        user += [f'- "{x["quote"]}": {x["problem"]}. {x["fix"]}' for x in problems]
+        r = fx.run_claude_json(READ_REPAIR, "\n".join(user), model)
+        p["cost"] += r.get("cost") or 0.0
+        fixed = strip_format(str(r["data"].get("paragraph") or "").strip())
+        step["text"] = fixed
+        step["gates"] = gates(su["clean"], fixed, su["rest"], kind)
+        if step["gates"] or _wordseq(fixed) == _wordseq(cur):
+            step["adopted"] = False
+            return p
+        j, c = judge(su["clean"], fixed, model, su["prev"] if version == "v3" else "")
+        p["cost"] += c
+        step["info"] = j
+        after = su["prefix"] + fixed if fixed.strip() else ""
+        left = stylint_new(before, {**afters, i: after}).get(i, []) if before is not None and after else []
+        step["stylint"] = sorted({f["tag"] for f in left})
+        step["adopted"] = bool(j["ok"] and not left)
+        if not step["adopted"]:
+            return p
+        if after and punct_only(su["clean"], fixed) == "commas":  # the editor put the original back
+            return {**{k: v for k, v in p.items() if k not in ("mode", "punct_only")}, "after": su["fallback"],
+                    "status": "unchanged", "reason": "read-through: the original reads better, kept", "read_fixed": True}
+        return {**p, "after": after, "info": j, "status": "rewritten" if after else "dropped", "read_fixed": True,
+                **({"mode": p.get("mode") or "read-through"} if after else {})}
+    except (RuntimeError, remote.RemoteError) as ex:
+        step["error"] = str(ex)
+        return p
+    finally:
+        if log:
+            log(f"  p{i + 1}: read-through repair done")
 
 
 def _heading_referenced(body: str, rest: str) -> bool:
@@ -513,8 +788,12 @@ def _heading_referenced(body: str, rest: str) -> bool:
 
 
 def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, workers: int = 6, log=print,
-            report: dict | None = None, score: bool = True) -> dict:
-    """Rewrite every block of text (normalized) that has an AI tell. Returns {text, doc_kind, paragraphs, report, cost}."""
+            report: dict | None = None, score: bool = True, version: str = DEFAULT_VERSION,
+            stylint_gate: bool = True) -> dict:
+    """Rewrite every block of text (normalized) that has an AI tell. version: "v3" (bold rewrite + information repair
+    loop, the default) or "v2" (conservative rewrite). Returns {text, doc_kind, paragraphs, report, cost, ...}."""
+    if version not in VERSIONS:
+        raise ValueError(f"unknown rewrite version {version!r}; use one of {sorted(VERSIONS)}")
     bl = blocks(text)
     if doc_kind is None:
         doc_kind = "article" if len(text.split()) > 400 or any(b["kind"] == "heading" for b in bl) else "social media post"
@@ -538,10 +817,60 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
         strong = [f for f in fl if f["source"] != "style"]  # lists and headings: rule notes alone are not enough
         if b["house"] or (strong if b["kind"] != "prose" else fl):
             todo.append(b)
-    log(f"{len(todo)} of {len(bl)} blocks have AI tells; rewriting with {workers} workers...")
+    log(f"{len(todo)} of {len(bl)} blocks have AI tells; rewriting ({version}) with {workers} workers...")
     with ThreadPoolExecutor(workers) as ex:
-        recs = list(ex.map(lambda b: one_paragraph(b, bl, text, b["flags"], doc_kind, model, log), todo))
+        recs = list(ex.map(lambda b: one_paragraph(b, bl, text, b["flags"], doc_kind, model, log, version), todo))
     by_i = {x["i"]: x for x in recs}
+    gate_info = {"ran": False}
+    before = None
+    if stylint_gate and by_i and not r.get("stylint_error"):
+        try:
+            _, line_of = _block_doc([(b["i"], b["text"]) for b in bl])
+            before = _by_block(r["stylint"], line_of)
+            afters = {b["i"]: (by_i[b["i"]]["after"] if by_i[b["i"]]["status"] != "dropped" else "") if b["i"] in by_i
+                      else b["text"] for b in bl}
+            new = {i: fs for i, fs in stylint_new(before, afters).items()
+                   if i in by_i and by_i[i]["status"] == "rewritten"}
+            gate_info = {"ran": True, "blocks": sorted(new), "tags": sorted({f["tag"] for fs in new.values() for f in fs})}
+            if new:
+                log(f"stylint gate: {len(new)} rewritten blocks have new findings ({', '.join(gate_info['tags'])}); repairing...")
+                with ThreadPoolExecutor(workers) as ex:
+                    fixed = list(ex.map(lambda i: style_fix(bl[i], by_i[i], bl, text, doc_kind, model, before, afters,
+                                                            new[i], version, log), sorted(new)))
+                for x in fixed:
+                    by_i[x["i"]] = x
+                gate_info["repaired"] = sorted(x["i"] for x in fixed if x.get("style_repaired"))
+                gate_info["fallback"] = sorted(x["i"] for x in fixed if x["status"] == "fallback")
+        except remote.RemoteError as ex:
+            gate_info = {"ran": False, "error": str(ex)}
+    read_info = {"rounds": []}
+    rcost = 0.0
+    if by_i:
+        for k in range(READ_ROUNDS[version]):
+            afters = {b["i"]: (by_i[b["i"]]["after"] if by_i[b["i"]]["status"] != "dropped" else "") if b["i"] in by_i
+                      else b["text"] for b in bl}
+            try:
+                probs, c = read_through(bl, afters, model)
+            except RuntimeError as ex:
+                read_info["error"] = str(ex)
+                break
+            rcost += c
+            if not probs:
+                read_info["rounds"].append({"flagged": [], "fixed": []})
+                break
+            log(f"read-through {k + 1}: {len(probs)} blocks flagged; repairing...")
+            cur = {i: by_i.get(i) or {"i": i, "before": bl[i]["text"], "after": bl[i]["text"], "status": "kept",
+                                      "steps": [], "cost": 0.0} for i in probs}
+            with ThreadPoolExecutor(workers) as ex:
+                fixed = list(ex.map(lambda i: read_fix(bl[i], cur[i], bl, text, model, before if gate_info.get("ran") else None,
+                                                       afters, probs[i], version, log), sorted(probs)))
+            for x in fixed:  # a block without tells enters the records only when its repair was adopted
+                if x["i"] in by_i or x["steps"][-1].get("adopted"):
+                    by_i[x["i"]] = x
+            done = sorted(x["i"] for x in fixed if x["steps"][-1].get("adopted"))
+            read_info["rounds"].append({"flagged": sorted(probs), "fixed": done})
+            if not done:
+                break
     pars = []
     for b in bl:
         x = by_i.get(b["i"])
@@ -562,8 +891,11 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
         for p, a, z in zip(prose, sc[:n], sc[n:]):
             p["score_before"], p["score_before_nc"] = round(a[0], 4), round(a[1], 4)
             p["score_after"], p["score_after_nc"] = round(z[0], 4), round(z[1], 4)
-    return {"text": out, "doc_kind": doc_kind, "paragraphs": pars, "report": {k: v for k, v in r.items() if k != "local"},
-            "cost": round(tcost + sum(p.get("cost") or 0 for p in pars), 3), "typos": tys,
+            p["credited"] = credited(a[0], z[0], a[1], z[1], bool(p.get("punct_only")))
+    return {"text": out, "version": version, "doc_kind": doc_kind, "paragraphs": pars,
+            "report": {k: v for k, v in r.items() if k != "local"}, "stylint_gate": gate_info,
+            "read_through": read_info,
+            "cost": round(tcost + rcost + sum(p.get("cost") or 0 for p in pars), 3), "typos": tys,
             "words_changed": round(fx.words_changed(text, out), 1)}
 
 
@@ -573,10 +905,13 @@ def summary(res: dict) -> str:
         if p["status"] == "kept":
             continue
         sc = (f" score {p['score_before']:.2f} -> {p['score_after']:.2f} (no commas {p['score_before_nc']:.2f} -> "
-              f"{p['score_after_nc']:.2f})" if "score_before" in p else "")
+              f"{p['score_after_nc']:.2f}, credited gain {p.get('credited', 0):.2f})" if "score_before" in p else "")
         info = p.get("info")
         inf = (f"; info: {info['kept']}/{info['n']} units kept, {len(info['added'])} added" if info else "")
         mode = f" [{p['mode']}]" if p.get("mode") else ""
+        mode += " [punctuation only]" if p.get("punct_only") else ""
+        mode += " [style repaired]" if p.get("style_repaired") else ""
+        mode += " [read-through fixed]" if p.get("read_fixed") else ""
         L.append(f"== p{p['i'] + 1} ({p['kind']}): {p['status']}{mode}{' (' + p['reason'] + ')' if p.get('reason') else ''}{sc}{inf}")
         if p["status"] in ("rewritten", "dropped", "fallback"):
             L += [f"  - {p['before']}", f"  + {p['after']}",
@@ -585,7 +920,16 @@ def summary(res: dict) -> str:
             L.append(f"    {p['before'][:200]}")
         L.append("")
     n = {s: sum(p["status"] == s for p in res["paragraphs"]) for s in ("rewritten", "dropped", "fallback", "unchanged", "kept")}
-    L.append(f"{len(res['paragraphs'])} blocks ({res['doc_kind']}): {n['rewritten']} rewritten, {n['dropped']} dropped as "
+    g = res.get("stylint_gate") or {}
+    if g.get("ran"):
+        L.append(f"stylint gate: {len(g.get('blocks', []))} blocks had new findings"
+                 + (f" ({', '.join(g['tags'])}): {len(g.get('repaired', []))} repaired, {len(g.get('fallback', []))} "
+                    f"went back to the original" if g.get("blocks") else ""))
+    elif g.get("error"):
+        L.append(f"stylint gate not run: {g['error']}")
+    for k, rd in enumerate((res.get("read_through") or {}).get("rounds", []), 1):
+        L.append(f"read-through {k}: {len(rd['flagged'])} blocks flagged, {len(rd['fixed'])} repaired")
+    L.append(f"{len(res['paragraphs'])} blocks ({res['doc_kind']}, rewrite {res.get('version', '')}): {n['rewritten']} rewritten, {n['dropped']} dropped as "
              f"pure staging, {n['fallback']} kept after a failed gate (formatting stripped), {n['unchanged']} unchanged, "
              f"{n['kept']} without tells or not prose; words changed {res['words_changed']}%; Claude ${res['cost']:.2f}. "
              "The score is a signal, not the goal.")
