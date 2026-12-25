@@ -1,6 +1,6 @@
 # Status
 
-Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-11 16:20 CET.
+Snapshot of every workstream: goal, status, latest numbers, where things are, next step. Updated as work lands; `LOG.md` has the full history. Last update: 2026-12-25 03:15 CET. Start with "Current state (2026-12-25)" at the end.
 
 Use cases (Alexey, 2026-12-11), which decide what gets built: 1) social media on autopilot that doesn't look like slop, 2) help with Substack content. See `docs/product/use-cases.md`. Goal (Alexey, 2026-12-11 17:30, /goal): "make it possible to use unslop to write posts in my voice, no ai tells and to pass Alexey's review without rewriting - with the north star goal of less than 0.2 slop score". Success is measured by Alexey's verdicts and blind judgements; the slop score below 0.2 is a proxy and a guardrail (Alexey, 2026-12-11). Original goal (Alexey, 2026-12-10): a deslop model that outputs text below 0.2 on the stylint slop detector, in Alexey's voice. Since 2026-12-11 also: a highlighter that marks AI-giveaway phrases whose fix gives an immediate score drop, and one place (`catalog/`) with all deslop knowledge.
 
@@ -102,3 +102,28 @@ Highlighter flags sentences (detector + span search), Claude writes fixes for th
 ## Current state (2026-12-12 14:45)
 
 `unslop write` v5 is the default: v3 pipeline (claim check, grammar pass, length limits, house style) + light commas like Alexey's pre-2023 writing (decided 2026-12-12) + no assistant-directed lines + never ships flagged claims. 10 real sources: 5/10 under 0.2, median ~0.2; blind judge: quality about equal to v3, 9-10/10 publishable. Review set `unslop-write-v5`. Detector reacts mostly to commas (docs/product/findings.md). Trained models (SFT voice v1, r6) not adopted: gains came from comma deletion. Next: more sources (DataOps pipeline units) to measure at scale; wire `unslop write`/`check` into the posting agents.
+
+## Current state (2026-12-25)
+
+Direction (Alexey, 2026-12-25): continue on the tool line (`unslop`), not the trained-model line. The core requirement is unchanged: a paragraph of AI slop in, normal text out, no information lost (2026-12-12).
+
+`unslop rewrite` v3 is the default; `--version v2` keeps the old path. v3 is a bold rewrite, an information diff in both directions, a repair loop (up to 3 rounds), a punctuation gate, a stylint gate and a read-through of the whole text. Details in `unslop/README.md`, evaluation in `research/rewrite-v3-eval.md`.
+
+| Blind judge (Claude), overall | Dev set, 20 texts | Held-out set, 10 texts |
+|---|---|---|
+| v3 vs v2 | 13-2-5 | 6-1-3 |
+| v3 vs Claude + humanizer | 8-11-1 | 3-6-1 |
+| v2 vs Claude + humanizer | 4-15-1 | 2-7-1 |
+
+v3 beats v2 and keeps information as well as v2 (judge's lists: 7 items lost on the dev set against 66 for the humanizer). It does not beat the humanizer: the humanizer reads more natural in 23 of 30 texts. The detector score did not move for any system (no text below 0.2). The 20-text set of 2026-12-12 was only on the laptop, so both sets are new, drawn from the frontier drafts, pipeline posts and long articles on pgx2.
+
+Where it runs now: this repo cloned on hetzner, `claude -p` with the CLI login there, detector and stylint over `ssh pgx2` (`unslop-srv`, port 8010). The base Qwen sampler (pgx2:8006, container `deslop-vllm-fixable`) was down during this work, so `check` gave local-score and rule flags without gain flags.
+
+Open, in order:
+
+1. Alexey reviews v3 outputs. No review set was built from the new eval sets yet (`review/from_rewrite.py` can build one from `data_local/rewrite_eval_v3`).
+2. Naturalness gap to the humanizer. What the judge names: block-by-block rewriting keeps the layout of the draft (a label line per paragraph, closers), and short edited posts barely change. A whole-text restructuring pass under the same information diff is the next thing to try.
+3. The stylint gate enforces `choppy-rhythm` and `long-sentence`, which are conflicts 12 and 13 in `catalog/README.md`. Its repairs sometimes make sentences stiffer and once invented a causal link. Needs Alexey's decision on those two rules.
+4. Highlighter against the gold set with the Qwen sampler running (`scripts/gold_recall.py`).
+5. Unchanged from before: 24 catalog conflicts for Alexey, titles classifier, wiring `unslop` into the posting agents.
+

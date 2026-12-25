@@ -5,6 +5,7 @@ A CLI for the posting agents and for Alexey's drafts. It does three things:
 - `check` flags the sentences that read as AI. It reports how much a rewrite of each one lowers the slop score, plus rule hits.
 - `fix` has Claude rewrite the flagged sentences. Only fixes that pass deterministic gates are applied.
 - `write` drafts a post from Alexey's own material, then runs check and fix rounds on it.
+- `rewrite` turns each AI-sounding paragraph into normal prose and keeps all its information. This is the core requirement (Alexey, 2026-12-12). See "`unslop rewrite`" below.
 
 This is the "current best combination" from `STATUS.md`. Our highlighter picks the sentences, Claude writes the fixes, and the gates check them. That setup beat Claude + humanizer 8-1-6 in the blind test (`data_local/compare_v5`).
 
@@ -55,6 +56,7 @@ The deploy script copies `scripts/fixable.py`, `common.py`, `gpu_score.py` and `
 unslop check FILE [--json] [--no-text] [--scope posts|articles|emails|pages] [--strict] [--min-gain 0.03] [--no-stylint]
 unslop fix   FILE [--out OUT] [--json] [--model M] [--rounds 3] (same check options)
 unslop write SOURCE [--kind linkedin|x|telegram|newsletter] [--brief "..."] [--out OUT] [--rounds 3] [-k 4] [--paragraphs] [--review-set NAME] [--model M]
+unslop rewrite FILE [--version v3|v2] [--kind article|post] [--out OUT] [--workers 6] [--json] [--model M] (same check options)
 ```
 
 `FILE` can be `-` for stdin. Line endings are normalized, and 3+ blank lines collapse to one.
@@ -97,6 +99,63 @@ In write-v4 systemology the final (0.367) scored above its draft (0.342): the lo
 `fix` and `write` run the same loop: highlight, fix the highlighted sentences, highlight again, up to `--rounds` (3). It stops when nothing is highlighted, nothing is applied, or a round brings no gain (score down by less than 0.005 and no fewer detector/tell highlights). Then the house-style pass and the grammar pass. The output shows the highlights of every round, what was applied or rejected (with the gate), and words changed. `fix --rounds 1` is the old single pass.
 
 Saturated texts (a window scoring >= 0.9, e.g. a fully AI-written draft): no single rewrite moves the window score, so `check` highlights by local score instead: each sentence with its neighbours (one before, one after) is scored alone (this ranges 0.25-1.0 on frontier drafts, while single sentences sit near 0.5). Sentences at >= 0.75 are highlighted (at most 15 per window), and bold, emoji bullets, lead-ins, prose questions, hype and em dashes count as AI tells there. Above 0.97 the check suggests `unslop write` from the source.
+
+### `unslop rewrite`
+
+```
+unslop rewrite DRAFT.md [--version v3|v2] [--kind article|post] [--out OUT]
+```
+
+Paragraph in, the same paragraph out in normal prose, with all its information ("I want a model that turns a paragraph of AI slop into normal text without losing information there", Alexey, 2026-12-12). The text keeps its blocks 1:1 (paragraphs, lists, headings). Code, tables, quotes, link lines and hashtag lines stay as they are, and so do blocks without any tell. It writes `OUT` (default `FILE.rewrite.md`) and `OUT.json` with every step of every block. The code is `unslop/rewrite.py`.
+
+v3 is the default since 2026-12-25. `--version v2` runs the conservative rewrite of 2026-12-12.
+
+What v3 does for each block that has a tell (a detector or rule flag from `check`, or a house tell such as emoji, bold, a dash, "Here's", a rhetorical question with its answer, hype, a triad, a generic closer):
+
+1. Bold rewrite. Claude writes the AI-sounding parts fresh in Alexey's voice. Sentences that are already plain stay.
+2. Deterministic gates (one retry): names, numbers and links kept and none invented, list items kept, no markdown, dashes, semicolons or filler added, length within 0.5-1.4x. Then house style and the grammar pass.
+3. Information diff, both ways. A strict judge splits the original into units (facts, numbers, qualifiers, opinions, requests) and marks each as kept, lost or changed. It also lists what the rewrite adds. The judge sees the previous paragraphs as context.
+4. Repair loop. A minimal edit puts back what was lost and removes what was added. Then the gates and the diff run again, until the diff is clean or 3 repairs are used. A repair that makes the diff worse is dropped.
+5. Punctuation gate. A rewrite that only changes commas is rejected and the original stays. A rewrite that only changes other punctuation is kept but gets no score credit.
+6. Stylint gate, on the whole text. A block may not have more stylint findings of a tag than its original had. Such a block gets up to 2 style repairs, each rechecked by the gates, the diff and stylint.
+7. Fallback. If a block still fails, the v2 conservative rewrite of it runs under the same checks. If that fails too, the original stays with its bold, italics and emoji removed.
+8. Read-through. An editor call reads the whole rewritten text next to the original and lists the blocks where a reader would stumble: a sentence that got worse, padding, a line that no longer fits, a voice switch, a tell that is still there. Each listed block gets one targeted repair. It may put a plain original sentence back. The repair is adopted only if it passes the gates, the diff and stylint. Up to 2 rounds.
+
+The detector score is reported per paragraph and never optimized. A gain is credited only when it holds with commas stripped too (`credited` in the JSON), because the detector rewards deleted commas (FEEDBACK.md, 2026-12-12).
+
+#### Evaluation (2026-12-25)
+
+Scripts are in `scripts/rewrite_eval/`. Outputs are in `data_local/rewrite_eval_v3/`, which is not tracked. The summary tables and the judge prompts are in `research/rewrite-v3-eval.md`.
+
+Three systems: v3, v2 (with the same new punctuation and stylint gates) and Claude + blader/humanizer. Two sets from pgx2 `~/deslop/data`: a dev set of 20 texts (10 frontier drafts, 8 pipeline posts, 2 long articles, seed 20261225) and a held-out set of 10 texts (5, 4 and 1, seed 20261226) that v3 was not tuned on. A blind Claude judge sees the original and two rewrites in a seeded random order.
+
+| Pair | Set | Overall | More natural | Keeps information better | Items lost (judge's lists) |
+|---|---|---|---|---|---|
+| v3 vs v2 | dev, 20 | 13-2-5 | 13-2-5 | 2-0-18 | 6 / 9 |
+| v3 vs v2 | held-out, 10 | 6-1-3 | 6-1-3 | 1-0-9 | 6 / 5 |
+| v3 vs humanizer | dev, 20 | 8-11-1 | 2-16-2 | 14-0-6 | 7 / 66 |
+| v3 vs humanizer | held-out, 10 | 3-6-1 | 1-7-2 | 4-3-3 | 6 / 19 |
+| v2 vs humanizer | dev, 20 | 4-15-1 | 2-17-1 | 14-0-6 | 9 / 73 |
+| v2 vs humanizer | held-out, 10 | 2-7-1 | 1-7-2 | 5-3-2 | 6 / 20 |
+
+Each cell is wins of the first system, wins of the second, ties.
+
+- v3 beats v2 on both sets and keeps the same information. That is why it is the default.
+- v3 still loses to the humanizer overall. The humanizer reads more natural in 23 of 30 texts and drops information to get there.
+- New stylint findings on the dev set: v3 2, v2 4, humanizer 39 (in 13 of 20 texts).
+- The detector did not move: median 0.769 for the originals, 0.708 for v3, 0.753 for v2, 0.864 for the humanizer. No text is below 0.2 and the median credited gain is 0.000 for every system.
+- v3 costs more: about $1.50 of Claude per text against $1.20 for v2 on the dev set, and 3-5 minutes per 400-word text.
+- The first v3 cut, without the read-through, lost to v2 7-10-3: its sentences were stiffer than the originals.
+
+Caveats: the judge, the writers and the read-through editor are the same Claude model, the sets are small, and Alexey has not reviewed the outputs.
+
+Known gaps of `rewrite`:
+
+- It keeps blocks 1:1, so a text built as label-plus-paragraph or with a generic closer keeps that shape. The humanizer wins on those.
+- Short posts that people already edited barely change.
+- A repair can join two sentences with "so" or "because" and so claim a cause the original doesn't state. The judge now counts that as an addition (changed after the evaluation, checked on one case only).
+- Terse reference notes (a source list) get padded into full sentences.
+- The stylint gate enforces `choppy-rhythm` and `long-sentence`, which are open decisions in `catalog/README.md`. Its repairs sometimes make a sentence stiffer.
 
 ### `unslop write`
 
