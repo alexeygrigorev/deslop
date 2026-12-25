@@ -121,9 +121,9 @@ Where it runs now: this repo cloned on hetzner, `claude -p` with the CLI login t
 
 Open, in order:
 
-1. Alexey reviews v3 outputs. No review set was built from the new eval sets yet (`review/from_rewrite.py` can build one from `data_local/rewrite_eval_v3`).
+1. Alexey reviews v3 outputs in the review tool (`uv run --project review review`): sets `rewrite-long-v3` (11 texts with a paragraph table: 9 frontier drafts and 2 long articles) and `rewrite-posts-v3` (6 frontier posts), original next to v3, no highlights yet. The 12 pipeline posts and the source-register article are not in the public repo; their sets are on hetzner in `data_local/review_v3_private/sets/`.
 2. Naturalness gap to the humanizer. What the judge names: block-by-block rewriting keeps the layout of the draft (a label line per paragraph, closers), and short edited posts barely change. A whole-text restructuring pass under the same information diff is the next thing to try.
 3. The stylint gate enforces `choppy-rhythm` and `long-sentence`, which are conflicts 12 and 13 in `catalog/README.md`. Its repairs sometimes make sentences stiffer and once invented a causal link. Needs Alexey's decision on those two rules.
-4. Highlighter against the gold set with the Qwen sampler running (`scripts/gold_recall.py`).
+4. Highlighter against the gold set (`scripts/gold_recall.py`). Without the Qwen sampler: 9 of 9 of Alexey's tell marks that can be found in the pipeline posts sit in a flagged sentence (all by local score, since the posts score above 0.9), the one "not useful" mark is not flagged, and 24 of 57 sentences are flagged. Still to do: the same run with the sampler on pgx2:8006, which gives gain flags.
 5. Unchanged from before: 24 catalog conflicts for Alexey, titles classifier, wiring `unslop` into the posting agents.
 
