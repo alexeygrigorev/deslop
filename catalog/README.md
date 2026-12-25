@@ -4,7 +4,7 @@ This folder is the single place for the AI-writing tells that were spread across
 
 Files:
 
-- `tells.yaml`: the merged, deduplicated list (524 tells). Edit this file from now on.
+- `tells.yaml`: the merged, deduplicated list (524 tells at the merge; 551 on 2026-12-25 after tells from Alexey's reviews were added). Edit this file from now on.
 - `tells_for_training.jsonl`: 545 highlighter labels cut from the tells' bad examples.
 - `SCHEMA.md`: the entry format of the source extracts.
 - `sources/stylint.md`, `sources/aisl.md`, `sources/assistants.md`: the raw extracts collected on 2026-12-11 (442 + 54 + 132 = 628 entries). Kept as evidence. Do not edit them.
