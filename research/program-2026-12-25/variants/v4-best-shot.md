@@ -1,0 +1,9 @@
+## Reading List: Linear Algebra
+
+Six pages, read in this order, cover the matrix material the rest of the wiki keeps using. Nothing here needs calculus. You do need to be comfortable with what a matrix is.
+
+[Matrix Multiplication](Matrix_Multiplication) goes first because the other five pages assume it. The product is row by column. The page also separates the scalar case, $(cA)_{ij} = c \cdot a_{ij}$, from multiplication by a vector and by another matrix, and its interactive stepper shows one product being computed entry by entry. [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication) is the same operation with nothing else mixed in: $c_{ij} = \sum_{k=1}^{n} a_{ik} b_{kj}$, sizes $m \times n$ times $n \times p$ giving $m \times p$, and a warning that $AB \ne BA$ in general.
+
+The [Singular Value Decomposition](Singular_Value_Decomposition) page writes a rectangular $m \times n$ matrix as $A = U \Sigma V^T$, with $U$ orthogonal and built from eigenvectors of $AA^T$. It also does rank-1 approximation, and the Python example checks itself by reconstructing $A$. Rank 1 is where [Outer Product](Outer_Product) comes in. With $\mathbf u = (1, 2, 3)$ and $\mathbf v = (4, 5)$ the outer product is the matrix with rows $(4, 5)$, $(8, 10)$ and $(12, 15)$: every entry is $a_{ij} = u_i v_j$, every row a multiple of $\mathbf v$.
+
+[Gram Matrices](Gram_Matrices) is a shorter page. $G$ has the inner products $\langle \mathbf a_i, \mathbf a_j \rangle$ as its entries, so for column vectors of $A$ you get $G = A^T A$, symmetric and positive definite. The SVD pages use it. Last, [Linear Independence](Linear_Independence): $c_1 \mathbf x_1 + \dots + c_n \mathbf x_n = \mathbf 0$ with some $c_i \ne 0$ means one of the vectors is already a combination of the others, and the page ties that test to the matrix form and to rank.

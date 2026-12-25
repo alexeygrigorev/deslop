@@ -1,0 +1,7 @@
+## Reading List: Linear Algebra
+
+If this is your first pass through linear algebra, read the wiki's six matrix articles in the order they are discussed here. The sequence starts with multiplication and works through the SVD, the outer product and the Gram matrix before it ends with linear independence.
+
+[Matrix Multiplication](Matrix_Multiplication) explains how to multiply two matrices entry by entry, with the rules of the product and its properties, and the page also has an interactive stepper that walks through the product. From there, [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication) covers the product of two matrices in full, on its own page. [Singular Value Decomposition](Singular_Value_Decomposition) covers the SVD factorisation $A = U \Sigma V^T$ and rank-1 approximation, and it also has a worked Python example that includes the reconstruction check.
+
+[Outer Product](Outer_Product) is about $A = \mathbf u \mathbf v^T$, where every entry is a pairwise product, $a_{ij} = u_i v_j$, and outer products are the rank-1 building blocks. [Gram Matrices](Gram_Matrices) introduces the Gram matrix $G = A^T A$ of a set of vectors, which is symmetric and positive definite and is connected to the SVD. The sequence closes with [Linear Independence](Linear_Independence), which defines a set of vectors as independent when only the trivial combination gives zero and also shows the matrix form and how independence is connected to rank.
