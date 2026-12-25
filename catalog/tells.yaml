@@ -12148,6 +12148,59 @@ tells:
   pattern: \bhow I turned (that|this|the|a|my) \w+ into\b
   source:
   - Alexey, 2026-12-11, highlighter review and before/after page ("this wasn't removed too")
+- id: planted-anecdote-opener
+  name: Planted-anecdote opener
+  category: rhetorical-pattern
+  kind: sentence-pattern
+  scope:
+  - posts
+  - emails
+  merged_from:
+  - alexey-review:planted-anecdote-opener
+  description: A one-line incident placed in front of an announcement as a hook ("My FAQ bot once filed a real question under
+    the wrong course module."), followed by the promise to show what was made of it. Say what the reader gets first; the incident
+    can follow as a plain example.
+  bad:
+  - My FAQ bot once filed a real question under the wrong course module.
+  - His FAQ bot once filed a real question under the wrong course module.
+  good: []
+  detect: llm-prompt
+  source:
+  - Alexey, 2026-12-11, highlighter v1 review (marked the sentence as a tell the highlighter missed; FEEDBACK.md)
+- id: problem-setup-clause
+  name: Problem set-up clause
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+  - posts
+  - emails
+  merged_from:
+  - alexey-review:problem-setup-clause
+  description: A generic problem statement that opens a pitch with a little scene ("The agent forgets what the user told it
+    yesterday") before the offer. State the concrete problem the reader has, in the words they would use.
+  bad:
+  - The agent forgets what the user told it yesterday
+  good: []
+  detect: llm-prompt
+  source:
+  - Alexey, 2026-12-11, highlighter v1 review ("tells, correct boundaries"; FEEDBACK.md)
+- id: stock-consequence-phrase
+  name: Stock consequence phrase
+  category: rhetorical-pattern
+  kind: phrase
+  scope:
+  - all
+  merged_from:
+  - alexey-review:stock-consequence-phrase
+  description: A consequence given as a tidy pair of stock adjectives ("gets slow and expensive"). Say what happens in concrete
+    terms (each call takes longer and costs more), or name the number.
+  bad:
+  - stuffing the whole history into the prompt gets slow and expensive
+  good: []
+  detect: llm-prompt
+  pattern: \bgets? slow(?:er)? and expensive\b
+  source:
+  - Alexey, 2026-12-11, highlighter v1 review ("tells, correct boundaries"; FEEDBACK.md)
 - id: clipped-negative-tail
   name: Clipped negative tail (", no guessing")
   category: rhetorical-pattern

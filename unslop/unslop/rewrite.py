@@ -414,10 +414,15 @@ def rewrite_call(b: dict, prev: str, nxt: str, flags: list[dict], doc_kind: str,
     hit_ids = [t["id"] for f in flags for t in f["tells"]]
     for f in flags:
         hit_ids += [t["id"] for s in f["stylint"] for t in tells.by_stylint_tag(s["tag"])]
-    tl = tells.prompt_tells(hit_ids, "articles" if doc_kind == "article" else "posts", n_general=25)
+    scope = "articles" if doc_kind == "article" else "posts"
+    own = tells.alexey_tells(scope)
+    tl = [t for t in tells.prompt_tells(hit_ids, scope, n_general=25) if t["id"] not in {x["id"] for x in own}]
     role = ROLE[b["kind"]].format(kind=doc_kind)
-    system = ((BOLD_RULES if mode == "bold" else RULES).format(kind=doc_kind, role=role) + "\n\nAI-writing tells to look for (from our catalog):\n"
-              + "\n".join(tells.brief(t) for t in tl))
+    system = ((BOLD_RULES if mode == "bold" else RULES).format(kind=doc_kind, role=role)
+              + ("\n\nTells Alexey marked himself when he reviewed earlier rewrites. A rewrite that still has one failed. "
+                 "Reword them so the pattern is gone, and keep the information they carry:\n"
+                 + "\n".join(tells.brief(t) for t in own) if own else "")
+              + "\n\nAI-writing tells to look for (from our catalog):\n" + "\n".join(tells.brief(t) for t in tl))
     user = []
     if prev:
         user += ["Previous paragraphs (context only, do not rewrite):", "<<<", prev, ">>>", ""]
@@ -715,13 +720,16 @@ def style_fix(b: dict, p: dict, bl: list[dict], text: str, doc_kind: str, model:
             "reason": f"new stylint findings: {tags(left)}"}
 
 
-def read_through(bl: list[dict], afters: dict, model: str | None = None) -> tuple[dict, float]:
+def read_through(bl: list[dict], afters: dict, model: str | None = None, scope: str = "posts") -> tuple[dict, float]:
     """The editor's read of the whole rewritten text: {block index: [{quote, problem, fix}]} for editable blocks."""
     edit = ("prose", "list", "heading")
     tag = lambda b: "" if b["kind"] in edit and not b.get("referenced") else " (fixed)"
     orig = "\n\n".join(f"[{b['i'] + 1}]{tag(b)} {b['text']}" for b in bl if b["kind"] != "empty")
     new = "\n\n".join(f"[{b['i'] + 1}]{tag(b)} {afters[b['i']]}" for b in bl if b["kind"] != "empty" and afters[b["i"]].strip())
-    r = fx.run_claude_json(READ, f"ORIGINAL:\n<<<\n{orig}\n>>>\n\nREWRITE:\n<<<\n{new}\n>>>", model, timeout=600)
+    own = tells.alexey_tells(scope)
+    system = READ + ("\n\nTells Alexey marked himself in earlier reviews. Always list a block that still has one:\n"
+                     + "\n".join(tells.brief(t) for t in own) if own else "")
+    r = fx.run_claude_json(system, f"ORIGINAL:\n<<<\n{orig}\n>>>\n\nREWRITE:\n<<<\n{new}\n>>>", model, timeout=600)
     out = {}
     for x in r["data"].get("blocks", []):
         try:
@@ -821,6 +829,8 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
             b["referenced"] = True
             continue
         b["house"] = house_tells(_body(b)[1], b["kind"])
+        b["house"] += [f"marked by Alexey: {t['name']} ({t['id']})"
+                       for t in tells.alexey_hits(_body(b)[1], "articles" if doc_kind == "article" else "posts")]
         b["typos"] = [t for t in tys if re.search(rf"(?<!\w){re.escape(t['word'])}(?!\w)", b["text"])]
         strong = [f for f in fl if f["source"] != "style"]  # lists and headings: rule notes alone are not enough
         if b["house"] or (strong if b["kind"] != "prose" else fl):
@@ -858,7 +868,7 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
             afters = {b["i"]: (by_i[b["i"]]["after"] if by_i[b["i"]]["status"] != "dropped" else "") if b["i"] in by_i
                       else b["text"] for b in bl}
             try:
-                probs, c = read_through(bl, afters, model)
+                probs, c = read_through(bl, afters, model, "articles" if doc_kind == "article" else "posts")
             except RuntimeError as ex:
                 read_info["error"] = str(ex)
                 break

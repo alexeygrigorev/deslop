@@ -81,6 +81,27 @@ def brief(t: dict, max_desc: int = 220) -> str:
     return line
 
 
+def alexey_tells(scope: str) -> list[dict]:
+    """Tells Alexey marked himself in a review (merged_from "alexey-review:..."), for the scope. They always go into
+    the rewrite prompt, whatever the detector and the rules found."""
+    return [t for t in catalog() if any(str(m).startswith("alexey-review:") for m in _as_list(t.get("merged_from")))
+            and set(_as_list(t.get("scope"))) & {scope, "all"}]
+
+
+def alexey_hits(text: str, scope: str) -> list[dict]:
+    """The alexey_tells whose pattern matches text (their detect is llm-prompt, so regex_hits skips them)."""
+    out = []
+    for t in alexey_tells(scope):
+        for p in _as_list(t.get("pattern")):
+            try:
+                if isinstance(p, str) and re.search(p, text, re.I | re.M):
+                    out.append(t)
+                    break
+            except re.error:
+                continue
+    return out
+
+
 def prompt_tells(hit_ids: list[str], scope: str, n_general: int = 30) -> list[dict]:
     """Tells for the fix prompt: every tell that hit the text, then general sentence-level tells for the scope."""
     seen, out = set(), []

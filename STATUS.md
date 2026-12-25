@@ -125,5 +125,6 @@ Open, in order:
 2. Naturalness gap to the humanizer. What the judge names: block-by-block rewriting keeps the layout of the draft (a label line per paragraph, closers), and short edited posts barely change. A whole-text restructuring pass under the same information diff is the next thing to try.
 3. The stylint gate enforces `choppy-rhythm` and `long-sentence`, which are conflicts 12 and 13 in `catalog/README.md`. Its repairs sometimes make sentences stiffer and once invented a causal link. Needs Alexey's decision on those two rules.
 4. Highlighter against the gold set (`scripts/gold_recall.py`). Without the Qwen sampler: 9 of 9 of Alexey's tell marks that can be found in the pipeline posts sit in a flagged sentence (all by local score, since the posts score above 0.9), the one "not useful" mark is not flagged, and 24 of 57 sentences are flagged. Still to do: the same run with the sampler on pgx2:8006, which gives gain flags.
-5. Unchanged from before: 24 catalog conflicts for Alexey, titles classifier, wiring `unslop` into the posting agents.
+5. Alexey's own marks against v3: on the 3 posts his gold marks come from, 4 of 9 marked spans are still verbatim after `rewrite` (6 of 9 before his reviewed tells were wired into the prompts). The platform framing ("Lightning Lesson on Maven") stays because the information gate keeps it. A pre-clean step (his request of 2026-12-11) is not built for `rewrite`.
+6. Unchanged from before: 24 catalog conflicts for Alexey, titles classifier, wiring `unslop` into the posting agents.
 

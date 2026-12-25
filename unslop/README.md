@@ -155,6 +155,7 @@ Known gaps of `rewrite`:
 - Short posts that people already edited barely change.
 - A repair can join two sentences with "so" or "because" and so claim a cause the original doesn't state. The judge now counts that as an addition (changed after the evaluation, checked on one case only).
 - Terse reference notes (a source list) get padded into full sentences.
+- Alexey's own marked tells: the tells he marked in reviews (`merged_from: alexey-review:...` in the catalog) always go into the rewrite and read-through prompts. On the 3 posts his gold marks come from, 4 of 9 marked spans are still verbatim after a rewrite (6 of 9 before this was wired in). Platform framing ("a Lightning Lesson on Maven") stays, because the information gate treats it as information; there is no pre-clean step yet.
 - The stylint gate enforces `choppy-rhythm` and `long-sentence`, which are open decisions in `catalog/README.md`. Its repairs sometimes make a sentence stiffer.
 
 ### `unslop write`
