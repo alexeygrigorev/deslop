@@ -72,7 +72,7 @@ from . import check as chk
 from . import commas, remote, tells
 from . import fix as fx
 
-VERSIONS = {"v3": ("bold", "conservative"), "v2": ("conservative",)}  # rewrite paths tried in order
+VERSIONS = {"v4": ("whole",), "v3": ("bold", "conservative"), "v2": ("conservative",)}  # rewrite paths tried in order; v4 (the whole-text pass) is rewrite4.py
 DEFAULT_VERSION = "v3"
 MAX_REPAIRS = {"v3": 3, "v2": 2}  # information repair rounds per path
 STYLE_REPAIRS = 2                 # stylint repair rounds per block
@@ -810,6 +810,9 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
     loop, the default) or "v2" (conservative rewrite). Returns {text, doc_kind, paragraphs, report, cost, ...}."""
     if version not in VERSIONS:
         raise ValueError(f"unknown rewrite version {version!r}; use one of {sorted(VERSIONS)}")
+    if version == "v4":
+        from . import rewrite4
+        return rewrite4.rewrite(text, model, doc_kind, workers, log, report, score)
     bl = blocks(text)
     if doc_kind is None:
         doc_kind = "article" if len(text.split()) > 400 or any(b["kind"] == "heading" for b in bl) else "social media post"
@@ -918,6 +921,9 @@ def rewrite(text: str, model: str | None = None, doc_kind: str | None = None, wo
 
 
 def summary(res: dict) -> str:
+    if res.get("whole"):
+        from . import rewrite4
+        return rewrite4.summary(res)
     L = []
     for p in res["paragraphs"]:
         if p["status"] == "kept":

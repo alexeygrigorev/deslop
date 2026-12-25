@@ -65,7 +65,7 @@ def append(path, row):
 
 def pairs(a, out):
     rows = load(out, a.systems)
-    path = out / "judge" / "pairs.jsonl"
+    path = out / a.judge_dir / "pairs.jsonl"
     seen = done_keys(path, ("slug", "x", "y"))
     rng = random.Random(a.seed)
     jobs = []
@@ -97,7 +97,7 @@ def pairs(a, out):
 
 def audit(a, out):
     rows = load(out, a.systems)
-    path = out / "judge" / "audit.jsonl"
+    path = out / a.judge_dir / "audit.jsonl"
     seen = done_keys(path, ("slug", "system"))
     jobs = [(r, s) for r in rows for s in a.systems if (r["slug"], s) not in seen]
 
@@ -122,10 +122,11 @@ def main():
     ap.add_argument("--systems", nargs="+", default=["v3", "v2", "humanizer"])
     ap.add_argument("--seed", type=int, default=20261225)
     ap.add_argument("--model")
+    ap.add_argument("--judge-dir", default="judge", help="folder for the answers; one per judge model")
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
     out = Path(a.out).resolve()
-    (out / "judge").mkdir(exist_ok=True)
+    (out / a.judge_dir).mkdir(exist_ok=True)
     (pairs if a.cmd == "pairs" else audit)(a, out)
 
 

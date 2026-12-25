@@ -52,7 +52,7 @@ def main(argv=None):
             p.add_argument("--kind", choices=["article", "post"], help="what the text is (default: article if > 400 words or it has headings)")
             p.add_argument("--workers", type=int, default=6, help="paragraphs rewritten in parallel")
             p.add_argument("--version", choices=sorted(rw.VERSIONS), default=rw.DEFAULT_VERSION,
-                           help="v3: bold rewrite + information repair loop (default); v2: conservative rewrite")
+                           help="v3: block by block, bold rewrite + information repair loop (default); v2: conservative rewrite; v4: whole-text rewrite that may merge, reorder and drop blocks")
         if name == "write":
             p.add_argument("--kind", choices=list(wr.KINDS), default="linkedin")
             p.add_argument("--brief", help="what the post should do, in a sentence")

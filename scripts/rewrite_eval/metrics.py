@@ -29,6 +29,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--systems", nargs="+", default=["v3", "v2", "humanizer"])
+    ap.add_argument("--judge-dir", default="judge")
     a = ap.parse_args()
     out = Path(a.out).resolve()
     rows = [json.loads(l) for l in open(out / "set.jsonl", encoding="utf-8")]
@@ -65,6 +66,9 @@ def main():
                                 "read_fixed": sum(bool(p.get("read_fixed")) for p in d["paragraphs"]),
                                 "read_flagged": sum(len(x["flagged"]) for x in (d.get("read_through") or {}).get("rounds", [])),
                                 "stylint_gate": d.get("stylint_gate")})
+                if d.get("whole"):  # v4: did the whole-text rewrite ship, or the v3 fallback
+                    w = d["whole"]
+                    m[sysn]["whole"] = {k: w.get(k) for k in ("status", "reason", "repairs", "style_repairs", "blocks_before", "blocks_after")}
         cache.write_text(json.dumps(M, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"metrics {r['slug']}", flush=True)
 
@@ -85,7 +89,7 @@ def main():
               f"{sum(len(v['facts_lost']) for v in x)} | {sum(len(v['facts_invented']) for v in x)} | "
               f"{med(v['words'] / b['words'] for v, b in zip(x, o)):.2f} | {med(v['words_changed'] for v in x):.0f}% |")
 
-    pj = out / "judge" / "pairs.jsonl"
+    pj = out / a.judge_dir / "pairs.jsonl"
     if pj.exists():
         P = [json.loads(l) for l in open(pj, encoding="utf-8") if l.strip()]
         print("\n| Pair (X vs Y) | n | Overall X-Y-tie | Natural X-Y-tie | Info X-Y-tie | Items lost X / Y | Items invented X / Y | X shown as A |")
@@ -105,7 +109,7 @@ def main():
                 if q:
                     print(f"  {src}: {x} vs {y} overall {sum(p['overall'] == x for p in q)}-{sum(p['overall'] == y for p in q)}-"
                           f"{sum(p['overall'] == 'tie' for p in q)} (n={len(q)})")
-    aj = out / "judge" / "audit.jsonl"
+    aj = out / a.judge_dir / "audit.jsonl"
     if aj.exists():
         A = [json.loads(l) for l in open(aj, encoding="utf-8") if l.strip()]
         print("\n| System | Audit: items lost | changed | invented | Texts with no loss, change or invention |")

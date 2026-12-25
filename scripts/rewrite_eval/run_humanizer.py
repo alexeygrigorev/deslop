@@ -20,14 +20,16 @@ USER = ("Humanize the text below with this skill. Keep its format (a post stays 
         "TEXT:\n<<<\n{text}\n>>>")
 
 
-def one(r, out, skill):
-    dst = out / "humanizer" / f"{r['slug']}.md"
+def one(r, out, skill, name="humanizer", model=None):
+    dst = out / name / f"{r['slug']}.md"
     if dst.exists():
         return
     tmp = tempfile.mkdtemp(prefix="humanizer-")
     try:
         cmd = [shutil.which("claude") or "claude", "-p", "--output-format", "json", "--system-prompt-file", str(skill),
                "--tools", "", "--no-session-persistence", "--safe-mode"]
+        if model:
+            cmd += ["--model", model]
         for attempt in range(3):
             t0 = time.time()
             p = subprocess.run(cmd, input=USER.format(text=r["text"].strip()).encode(), capture_output=True, cwd=tmp,
@@ -58,12 +60,14 @@ def main():
     ap.add_argument("out")
     ap.add_argument("skill")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--model", help="Claude model (default: the CLI's own default)")
+    ap.add_argument("--name", default="humanizer", help="output folder name")
     a = ap.parse_args()
     out = Path(a.out).resolve()
-    (out / "humanizer").mkdir(exist_ok=True)
+    (out / a.name).mkdir(exist_ok=True)
     rows = [json.loads(l) for l in open(out / "set.jsonl", encoding="utf-8")]
     with ThreadPoolExecutor(a.workers) as ex:
-        list(ex.map(lambda r: one(r, out, Path(a.skill).resolve()), rows))
+        list(ex.map(lambda r: one(r, out, Path(a.skill).resolve(), a.name, a.model), rows))
 
 
 if __name__ == "__main__":
