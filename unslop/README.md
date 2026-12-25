@@ -56,7 +56,7 @@ The deploy script copies `scripts/fixable.py`, `common.py`, `gpu_score.py` and `
 unslop check FILE [--json] [--no-text] [--scope posts|articles|emails|pages] [--strict] [--min-gain 0.03] [--no-stylint]
 unslop fix   FILE [--out OUT] [--json] [--model M] [--rounds 3] (same check options)
 unslop write SOURCE [--kind linkedin|x|telegram|newsletter] [--brief "..."] [--out OUT] [--rounds 3] [-k 4] [--paragraphs] [--review-set NAME] [--model M]
-unslop rewrite FILE [--version v3|v2] [--kind article|post] [--out OUT] [--workers 6] [--json] [--model M] (same check options)
+unslop rewrite FILE [--version v3|v4|v2] [--kind article|post] [--out OUT] [--workers 6] [--json] [--model M] (same check options)
 ```
 
 `FILE` can be `-` for stdin. Line endings are normalized, and 3+ blank lines collapse to one.
@@ -103,12 +103,12 @@ Saturated texts (a window scoring >= 0.9, e.g. a fully AI-written draft): no sin
 ### `unslop rewrite`
 
 ```
-unslop rewrite DRAFT.md [--version v3|v2] [--kind article|post] [--out OUT]
+unslop rewrite DRAFT.md [--version v3|v4|v2] [--kind article|post] [--out OUT]
 ```
 
 Paragraph in, the same paragraph out in normal prose, with all its information ("I want a model that turns a paragraph of AI slop into normal text without losing information there", Alexey, 2026-12-12). The text keeps its blocks 1:1 (paragraphs, lists, headings). Code, tables, quotes, link lines and hashtag lines stay as they are, and so do blocks without any tell. It writes `OUT` (default `FILE.rewrite.md`) and `OUT.json` with every step of every block. The code is `unslop/rewrite.py`.
 
-v3 is the default since 2026-12-25. `--version v2` runs the conservative rewrite of 2026-12-12.
+v3 is the default since 2026-12-25. `--version v2` runs the conservative rewrite of 2026-12-12. `--version v4` rewrites the text as a whole, see below. The Claude model is the CLI default unless `--model` is given.
 
 What v3 does for each block that has a tell (a detector or rule flag from `check`, or a house tell such as emoji, bold, a dash, "Here's", a rhetorical question with its answer, hype, a triad, a generic closer):
 
@@ -122,6 +122,12 @@ What v3 does for each block that has a tell (a detector or rule flag from `check
 8. Read-through. An editor call reads the whole rewritten text next to the original and lists the blocks where a reader would stumble: a sentence that got worse, padding, a line that no longer fits, a voice switch, a tell that is still there. Each listed block gets one targeted repair. It may put a plain original sentence back. The repair is adopted only if it passes the gates, the diff and stylint. Up to 2 rounds.
 
 The detector score is reported per paragraph and never optimized. A gain is credited only when it holds with commas stripped too (`credited` in the JSON), because the detector rewards deleted commas (FEEDBACK.md, 2026-12-12).
+
+#### Whole-text mode (`--version v4`)
+
+Use it for a raw AI draft. It may merge, split and reorder paragraphs and drop closers, courtesy lines and label lines. The gates, the information diff (both directions) and the stylint gate run on the whole text. If the result fails one of them, or the text is over 1800 words, the text goes through v3 and the summary says so. The code is `unslop/rewrite4.py`.
+
+It is not the default. In a blind comparison with v3 (30 texts, v4 run twice, Opus 5.6) it wins 13-2 on 15 raw drafts in both runs and loses 5-9-1 on 15 edited posts and long articles in both runs. Numbers: `research/rewrite-v4-eval.md`.
 
 #### Evaluation (2026-12-25)
 
@@ -152,7 +158,7 @@ Caveats: the judge, the writers and the read-through editor are the same Claude 
 
 Known gaps of `rewrite`:
 
-- It keeps blocks 1:1, so a text built as label-plus-paragraph or with a generic closer keeps that shape. The humanizer wins on those.
+- It keeps blocks 1:1, so a text built as label-plus-paragraph or with a generic closer keeps that shape. `--version v4` changes the shape.
 - Short posts that people already edited barely change.
 - A repair can join two sentences with "so" or "because" and so claim a cause the original doesn't state. The judge now counts that as an addition. The pairwise judge still lists 3 invented items for v3 on the held-out set.
 - Terse reference notes (a source list) get padded into full sentences.
