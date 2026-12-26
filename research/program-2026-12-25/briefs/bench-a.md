@@ -1,0 +1,5 @@
+Task: build half of the deslop programme benchmark corpus: raw AI-written texts that the deslopping method must learn to fix.
+Access routes (only these): local files under ~/workspace/deslop-program and the local scorer ~/.local/bin/slop-detect. No web, no browser, no ssh.
+Write 30 short texts, each 120-350 words, in the default voice an LLM produces when asked plainly (do not humanize them, do not add deliberate errors; write them the way a capable model writes on a first pass). Save each as its own file ~/workspace/deslop-program/bench/bench-<genre>-<nn>.md with a 3-line header (Genre, Topic, Prompt) and the text below.
+Genres and counts (6 each): linkedin-post, blog-howto, blog-opinion, marketing-landing, email-newsletter. Topics: spread across data/AI engineering, education, small business, health habits, travel, productivity, finance basics, cooking, local events, software tools. Vary topics within a genre.
+Then score every file with ~/.local/bin/slop-detect and write the index ~/workspace/deslop-program/bench/INDEX-A.md: one line per file with its score. Report back: the index path, the score range, and how many of the 30 score above 0.75.

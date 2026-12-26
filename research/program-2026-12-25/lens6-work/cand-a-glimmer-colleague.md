@@ -1,0 +1,10 @@
+## Reading List: Linear Algebra
+
+Okay, so six pages total, and I'd really read them in this order. You start off just multiplying two matrices, and by the end you're looking at the SVD — what the factorisation actually is, how those rank-1 approximations fit together, and there's a Python check at the end to see if the reconstruction comes out right. You don't need much going in, honestly. School algebra is enough, plus a bit of Python for that last example.
+
+1. [Matrix Multiplication](Matrix_Multiplication): This one's pretty basic. You multiply two matrices entry by entry, and then you get to work through a full product yourself with the interactive stepper. Good way to see how it actually plays out.
+2. [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication): Same product, just written as a formula this time: $c_{ij} = \sum_k a_{ik} b_{kj}$. And they show five different ways to compute it — row by column, column at a time, row at a time, as a sum of outer products, and in blocks. It also covers the properties: associative, distributive, and not commutative in general.
+3. [Singular Value Decomposition](Singular_Value_Decomposition): Here's where it gets to the SVD itself. You factorise $A = U \Sigma V^T$ and then approximate $A$ with rank-1 terms. There's a Python example in there that checks the reconstruction, so you can see it actually works.
+4. [Outer Product](Outer_Product): This picks up those rank-1 terms from the SVD page. Basically $A = \mathbf u \mathbf v^T$, and every entry is just a pairwise product, $a_{ij} = u_i v_j$. Simpler than it sounds.
+5. [Gram Matrices](Gram_Matrices): With $G = A^T A$, you're basically collecting the dot products of a set of vectors. It's symmetric and positive definite. And here's a handy link back: the singular values of $A$ are the square roots of the eigenvalues of the Gram matrix.
+6. [Linear Independence](Linear_Independence): A set of vectors is independent when only the trivial combination gives zero. Put it in matrix form and it's cleaner — the columns are independent exactly when the rank equals the number of vectors.

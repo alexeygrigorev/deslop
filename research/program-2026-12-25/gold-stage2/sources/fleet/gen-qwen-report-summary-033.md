@@ -1,0 +1,12 @@
+Model: qwen3.8-max
+Genre: report-summary
+Topic: a hypothetical report on how playground shade changes midday usage
+Prompt: Write a summary of a report about a hypothetical report on how playground shade changes midday usage (120-350 words). Return only the finished text, without a draft introduction, commentary, or word-count note. Answer directly without using tools.
+
+This report examines how the amount and placement of shade on a playground affects the number of children using it during midday hours, roughly 11 a.m. to 2 p.m., when sun exposure and surface temperatures peak. The central question is whether adding shade — through trees, sails, pergolas, or shade structures over equipment — measurably increases midday visitation, prolongs stays, and broadens who uses the space.
+
+The report draws on three kinds of evidence: direct observation counts at paired playgrounds with high and low shade coverage during summer weeks; surface and air temperature measurements on play equipment, rubber surfacing, sand, and adjacent seating; and short surveys of accompanying adults about comfort, perceived safety, and reasons for leaving early. Observations are structured by time blocks so that usage can be compared before and after shade installations where renovations occurred.
+
+Findings indicate that shaded playgrounds sustain substantially higher midday usage than comparable unshaded ones, particularly on days above roughly 30°C. Unshaded equipment such as metal slides and dark plastic surfaces reaches temperatures that discourage contact, and seating in full sun is rarely used by adults, which shortens visits. Shade over seating areas appears especially influential: when caregivers have a comfortable place to sit, children stay longer, and supervision improves. The report also notes distributional effects — unshaded playgrounds shift usage to early morning and late afternoon, compressing play into cooler hours and leaving midday capacity unused.
+
+Recommendations include prioritizing shade over seating and high-touch equipment rather than dispersing it evenly, selecting materials and colors that absorb less heat, preserving and planting mature trees as a long-term strategy, and scheduling observations at newly shaded sites to confirm local effects. The report concludes that shade is a low-cost, high-leverage intervention for extending usable midday hours, improving comfort, and increasing the effective capacity of public playgrounds in warm climates.

@@ -1,0 +1,7 @@
+# Lens 6d: sentence surgery on the fix output of the rewritten T1 (26 Dec 2026)
+
+Access route: ssh hetzner with -F /home/hatch/.ssh/config (unslop check there), editing and scoring on this VM with ~/.local/bin/slop-detect. No local per-site fetches, no browser, no approval-raising commands. Plain ssh may fail after the VM replacement; always use ssh -F /home/hatch/.ssh/config and scp -F /home/hatch/.ssh/config.
+
+Input: ~/workspace/deslop-program/lens5-work/t1r-fix2.md (unslop fix output on the rewritten T1, local score 0.610, links 6/6 verified, no math lost). Target: below 0.20.
+Hard gates on every kept version, checked against ~/workspace/deslop-program/lens5-work/t1-rewrite.md with ~/workspace/deslop-program/lens2-verify.py (syntax: python3 lens2-verify.py in.md:out.md): the numbered list stays a numbered list with the same 6 items; all 6 links verbatim, none lost; no math span from the rewrite lost; the concrete facts stay (entry formula, five ways, properties list, stepper, square-root eigenvalues line, rank condition). A version failing any gate is discarded whatever its score.
+Method: the lens 5c/6a loop - unslop check, edit ONLY flagged sentences, rescore, keep the best version each round, up to 8 rounds. Report per-round scores and edits in ~/workspace/deslop-program/lens6-surgery-on-fix.md; append a summary line to STATE.md (next free A-number). Save the best gated version as ~/workspace/deslop-program/lens5-work/t1r-fix2-surgery-best.md.

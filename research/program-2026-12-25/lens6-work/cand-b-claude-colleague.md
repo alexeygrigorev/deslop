@@ -1,0 +1,10 @@
+## Reading List: Linear Algebra
+
+There are six pages here, and they're meant to be read in order. You start by multiplying two matrices and end up at the SVD: what the factorisation actually is, how the rank-1 approximations work, and a bit of Python to check that the reconstruction matches. School algebra is enough to follow along. You'll also want a little Python for the SVD example, but that's it.
+
+1. [Matrix Multiplication](Matrix_Multiplication): how to multiply two matrices, one entry at a time. There's an interactive stepper, so you can work through a full product yourself.
+2. [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication): the same product, now written as a formula, $c_{ij} = \sum_k a_{ik} b_{kj}$. You can compute it five ways: row by column, a column at a time, a row at a time, as a sum of outer products, or in blocks. The page also goes over the properties. It's associative and distributive, but in general not commutative, so the order you multiply in matters.
+3. [Singular Value Decomposition](Singular_Value_Decomposition): here you split a matrix up as $A = U \Sigma V^T$, then use rank-1 terms to approximate $A$. A Python example checks that the reconstruction works.
+4. [Outer Product](Outer_Product): a closer look at those rank-1 terms from the SVD page. You have $A = \mathbf u \mathbf v^T$, and each entry is just one number from each vector multiplied together, $a_{ij} = u_i v_j$.
+5. [Gram Matrices](Gram_Matrices): take a set of vectors, work out all their dot products, and put them in one matrix. That's $G = A^T A$. It's symmetric, and positive definite as long as the vectors are independent. It also ties back to the SVD: take the square roots of its eigenvalues and you get the singular values of $A$.
+6. [Linear Independence](Linear_Independence): vectors are independent when the only way to combine them and get zero is the trivial one, with every coefficient zero. In matrix form, you put the vectors in as columns and look at the rank. If it equals the number of vectors, they're independent; if not, they aren't.

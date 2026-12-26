@@ -1,0 +1,12 @@
+Model: qwen3.8-max
+Genre: report-summary
+Topic: a hypothetical report on volunteer sign placement around a springtime charity run
+Prompt: Write a summary of a report about a hypothetical report on volunteer sign placement around a springtime charity run (120-350 words). Return only the finished text, without a draft introduction, commentary, or word-count note. Answer directly without using tools.
+
+This report evaluates how volunteers were positioned to hold course signs during the Willow Creek Spring Charity Run, a 10K held on the first Saturday of April. Organizers placed roughly ninety volunteers at intersections, mile markers, and water stations along a route that loops through two residential neighborhoods and a park trail. The evaluation draws on post-race surveys from 64 volunteers, timing-chip data, and notes from four course marshals.
+
+The findings are mixed. Sign holders at major intersections reported the clearest instructions, since those posts had printed maps and a named captain. Volunteers assigned to interior park paths fared worse: a third said they were unsure which direction to face runners, and two posts went unstaffed for twenty minutes after the assigned volunteer left without a replacement. Morning rain compounded the problem, as several cardboard signs softened and became unreadable before the last participants passed.
+
+The report makes four recommendations. First, pair every volunteer post with a designated backup who carries the same signage, so a departure does not leave a gap. Second, replace cardboard with corrugated plastic signs, a change the organizers estimate at $340 for a reusable stock that would serve future years. Third, brief interior-trail volunteers with a one-page diagram showing runner direction and the location of the next aid station, mirroring what intersection captains already receive. Fourth, stagger arrival times so that sign holders on the back half of the course are not waiting idle for two hours before slower participants reach them; survey respondents cited this wait as the main reason they would decline to return.
+
+The report concludes that placement itself was sound, but staffing depth, materials, and scheduling need attention before next spring. Implementing the four recommendations would require minimal additional budget and, based on volunteer feedback, would likely improve both runner experience and retention among the sign-holding corps.

@@ -1,0 +1,278 @@
+== sample 0 ==
+FAIL sample-0.md: score 0.274 (ai-edited, threshold 0.18, 5 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 1 ==
+PASS sample-1.md: score 0.170 (ai-edited, threshold 0.18, 1 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: distributive",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: rank-1 (SVD approximations/terms)",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 2 ==
+FAIL sample-2.md: score 0.230 (ai-edited, threshold 0.18, 1 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: distributive",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: rank-1 (SVD approximations/terms)",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 3 ==
+PASS sample-3.md: score 0.170 (ai-edited, threshold 0.18, 1 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: distributive",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: rank-1 (SVD approximations/terms)",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 4 ==
+FAIL sample-4.md: score 0.230 (ai-edited, threshold 0.18, 1 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: distributive",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: rank-1 (SVD approximations/terms)",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 5 ==
+FAIL sample-5.md: score 0.274 (ai-edited, threshold 0.18, 1 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: distributive",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: rank-1 (SVD approximations/terms)",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 6 ==
+FAIL sample-6.md: score 0.290 (ai-edited, threshold 0.18, 4 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: stepper",
+  "fact missing: rank-1 (SVD approximations/terms)",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
+== sample 7 ==
+FAIL sample-7.md: score 0.232 (ai-edited, threshold 0.18, 1 chunk(s))
+{
+ "pass": false,
+ "fails": [
+  "list: expected items 1..6 in order, found []",
+  "link missing: [Matrix Multiplication](Matrix_Multiplication)",
+  "link missing: [Matrix-Matrix Multiplication](Matrix-Matrix_Multiplication)",
+  "link missing: [Singular Value Decomposition](Singular_Value_Decomposition)",
+  "link missing: [Outer Product](Outer_Product)",
+  "link missing: [Gram Matrices](Gram_Matrices)",
+  "link missing: [Linear Independence](Linear_Independence)",
+  "math missing: $c_{ij} = \\sum_k a_{ik} b_{kj}$",
+  "math missing: $A = U \\Sigma V^T$",
+  "math missing: $A = \\mathbf u \\mathbf v^T$",
+  "math missing: $a_{ij} = u_i v_j$",
+  "math missing: $G = A^T A$",
+  "fact missing: entry formula",
+  "fact missing: five ways: row by column",
+  "fact missing: five ways: column at a time",
+  "fact missing: five ways: row at a time",
+  "fact missing: five ways: in blocks",
+  "fact missing: property: associative",
+  "fact missing: property: distributive",
+  "fact missing: property: not commutative",
+  "fact missing: stepper",
+  "fact missing: reconstruction check",
+  "fact missing: pairwise products",
+  "fact missing: Gram: symmetric",
+  "fact missing: Gram: positive definite",
+  "fact missing: square roots of eigenvalues",
+  "fact missing: independence: trivial combination",
+  "fact missing: rank condition: rank equals number of vectors"
+ ]
+}
